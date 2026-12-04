@@ -12,6 +12,8 @@ import { documentMoney, type ShopDocument } from '../shared/document.js';
 import { customerHistoryDocument, customerPaymentDocument } from './ledger-documents.js';
 import { saleLineItems } from './sale-lines.js';
 import { mountReports } from './reports.js';
+import { mountShopAi } from './shop-ai.js';
+import { GeminiError } from './gemini.js';
 import { catalogInput, catalogRpc, type CatalogInput } from './catalog-rpc.js';
 import type { ProductPage } from '../shared/types.js';
 
@@ -717,10 +719,14 @@ export function createApp(options: CoreOptions) {
     res.status(201).json(getReviews(id).find(review => review.userId === req.user!.id));
   });
   app.get('/api/events', (req, res) => {
-    res.setHeader('Content-Type', 'text/event-stream'); res.setHeader('Connection', 'keep-alive'); res.flushHeaders();
-    res.write(': connected\n\n'); clients.add(res);
-    const timer = setInterval(() => res.write(': heartbeat\n\n'), 25_000);
-    req.on('close', () => { clearInterval(timer); clients.delete(res); });
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-store, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+    res.write('retry: 2000\n: connected\n\n'); clients.add(res);
+    const timer = setInterval(() => res.write('event: heartbeat\ndata: {}\n\n'), 25_000);
+    res.on('close', () => { clearInterval(timer); clients.delete(res); });
   });
   app.get('/api/inventory', auth, staff, (_req, res) => res.json(all(`${productSql} WHERE p.archived_at IS NULL ${productOrder}`).map(row => product(row, true))));
   app.get('/api/stock-alerts', auth, staff, (req: AuthRequest, res) => {
@@ -919,8 +925,7 @@ export function createApp(options: CoreOptions) {
     });
     res.status(201).json(result);
   });
-  app.get('/api/dashboard', auth, staff, (req: AuthRequest, res) => {
-    const today = dhakaDate();
+  const dailyFigures = (today: string) => {
     const sales = one('SELECT COALESCE(SUM(total),0) sales,COALESCE(SUM(cost),0) cost,COALESCE(SUM(paid),0) collected,COUNT(*) count FROM sales WHERE business_date=?', today)!;
     const expenses = one('SELECT COALESCE(SUM(amount),0) n FROM expenses WHERE business_date=?', today)!.n;
     const dues = one(`SELECT
@@ -928,8 +933,14 @@ export function createApp(options: CoreOptions) {
       -COALESCE((SELECT SUM(opening_amount) FROM customer_receipts),0)
       +COALESCE((SELECT SUM(s.total-s.paid-COALESCE((SELECT SUM(a.amount) FROM receipt_allocations a WHERE a.sale_id=s.id),0)) FROM sales s),0) n`)!.n;
     const receiptCollections = one('SELECT COALESCE(SUM(amount),0) n FROM customer_receipts WHERE business_date=?', today)!.n;
+    return { sales: Number(sales.sales), grossProfit: Number(sales.sales - sales.cost), expenses: Number(expenses),
+      netProfit: Number(sales.sales - sales.cost - expenses), cashCollected: Number(sales.collected + receiptCollections),
+      dues: Number(dues), transactionCount: Number(sales.count) };
+  };
+  app.get('/api/dashboard', auth, staff, (req: AuthRequest, res) => {
+    const today = dhakaDate();
     const salesSeries = Array.from({ length: 7 }, (_, i) => { const date = dhakaDate(new Date(Date.now() - (6-i) * 86_400_000)); return { date, sales: one('SELECT COALESCE(SUM(total),0) n FROM sales WHERE business_date=?', date)!.n }; });
-    res.json({ sales: sales.sales, grossProfit: sales.sales - sales.cost, expenses, netProfit: sales.sales - sales.cost - expenses, cashCollected: sales.collected + receiptCollections, dues, lowStock: all(`${productSql} WHERE p.archived_at IS NULL AND p.stock<=p.reorder_level ORDER BY p.stock,p.id`).map(row => product(row, true)), salesSeries, totalProducts: one('SELECT COUNT(*) n FROM products WHERE archived_at IS NULL')!.n, transactionCount: sales.count, ...(req.user!.role === 'owner' ? { inventoryCost: one('SELECT COALESCE(SUM(stock*cost),0) n FROM products WHERE archived_at IS NULL')!.n } : {}), date: today });
+    res.json({ ...dailyFigures(today), lowStock: all(`${productSql} WHERE p.archived_at IS NULL AND p.stock<=p.reorder_level ORDER BY p.stock,p.id`).map(row => product(row, true)), salesSeries, totalProducts: one('SELECT COUNT(*) n FROM products WHERE archived_at IS NULL')!.n, ...(req.user!.role === 'owner' ? { inventoryCost: one('SELECT COALESCE(SUM(stock*cost),0) n FROM products WHERE archived_at IS NULL')!.n } : {}), date: today });
   });
   app.get('/api/customers', auth, staff, (_req, res) => res.json(all(`${customerSql} GROUP BY c.id ORDER BY c.id DESC`).map(customerProfile)));
   app.post('/api/customers', auth, staff, (req, res) => {
@@ -984,11 +995,26 @@ export function createApp(options: CoreOptions) {
   mountCommunity(app, { db, auth, optionalAuth, notify, transaction });
   mountUploads(app, { db, auth, staff, notify });
   mountReports(app, { db, auth, staff, getShop: () => shopProfile(one('SELECT * FROM shop WHERE id=1')!) });
+  mountShopAi(app, {
+    db, auth, staff, ownerOnly, getProduct: id => product(getProduct(id)),
+    getSummary: () => {
+      const date = dhakaDate();
+      const { sales, expenses, netProfit, dues } = dailyFigures(date);
+      const yesterday = dhakaDate(new Date(Date.now() - 86_400_000));
+      const yesterdaySales = Number(one('SELECT COALESCE(SUM(total),0) n FROM sales WHERE business_date=?', yesterday)!.n);
+      const top = one(`SELECT COALESCE(i.product_name,p.name) name FROM sale_items i
+        JOIN sales s ON s.id=i.sale_id LEFT JOIN products p ON p.id=i.product_id
+        WHERE s.business_date=? GROUP BY i.product_id,COALESCE(i.product_name,p.name)
+        ORDER BY SUM(i.quantity*i.unit_price) DESC,i.product_id LIMIT 1`, date);
+      const needsRestock = Boolean(one('SELECT 1 FROM products WHERE archived_at IS NULL AND stock<=reorder_level LIMIT 1'));
+      return { date, sales, expenses, netProfit, dues, topProduct: top?.name ?? null, yesterdaySales, needsRestock };
+    },
+  });
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'API endpoint not found.')));
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof z.ZodError) return void res.status(400).json({ error: error.issues[0]?.message ?? 'Check the entered details.' });
     if (error instanceof ApiError) return void res.status(error.status).json({ error: error.message });
-    if (error instanceof ServiceError) return void res.status(error.status).json({ error: error.message });
+    if (error instanceof ServiceError || error instanceof GeminiError) return void res.status(error.status).json({ error: error.message });
     if (error instanceof SyntaxError) return void res.status(400).json({ error: 'Invalid JSON request.' });
     console.error('SmartShop request failed:', error instanceof Error ? error.message : 'Unknown error');
     res.status(500).json({ error: 'Something went wrong. Please try again.' });

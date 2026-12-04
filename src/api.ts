@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { AuthResponse } from '../shared/types';
+import { createLiveUpdates } from './live-updates';
 
 const SERVER_KEY = 'smartshop-api-url';
 const SESSION_KEY = 'smartshop-session';
@@ -93,15 +94,9 @@ function announceSessionChange() {
 
 export function getApiBaseUrl() { return baseUrl; }
 
-type LiveSubscription = { onChange: () => void; source: EventSource };
-const subscriptions = new Set<LiveSubscription>();
-function restartSubscriptions() {
-  for (const subscription of subscriptions) {
-    subscription.source.close();
-    subscription.source = new EventSource(`${baseUrl}/api/events`);
-    subscription.source.addEventListener('change', subscription.onChange);
-  }
-}
+const liveUpdates = createLiveUpdates(() => baseUrl);
+export const subscribeToLiveStatus = liveUpdates.subscribeStatus;
+export const getLiveStatus = liveUpdates.getStatus;
 
 function clearMarker(id: string | null) {
   remove(tabStorage, ACTIVE_SESSION_KEY);
@@ -124,7 +119,7 @@ function changeBaseUrl(next: string) {
   sessionChanged(); accessToken = null; refreshToken = null;
   remove(tabStorage, SESSION_KEY); remove(tabStorage, SESSION_ORIGIN_KEY);
   write(tabStorage, ACTIVE_SERVER_KEY, next);
-  restartSubscriptions();
+  liveUpdates.restart();
   browserWindow?.dispatchEvent(new Event('smartshop-api-changed'));
 }
 
@@ -272,10 +267,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export function subscribeToChanges(onChange: () => void) {
-  const subscription = { onChange, source: new EventSource(`${baseUrl}/api/events`) };
-  subscription.source.addEventListener('change', onChange);
-  subscriptions.add(subscription);
-  return () => { subscription.source.close(); subscriptions.delete(subscription); };
+  return liveUpdates.subscribe(onChange);
 }
 
 export const post = <T,>(path: string, value: unknown) => api<T>(path, { method: 'POST', body: JSON.stringify(value) });

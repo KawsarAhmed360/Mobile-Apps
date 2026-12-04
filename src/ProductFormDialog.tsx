@@ -1,10 +1,11 @@
 import { MediaImage } from './MediaImage';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import type { InventoryProduct } from '../shared/types';
 import { api, post } from './api';
 import { asCents, ErrorNotice, Field, Modal, SubmitButton } from './components';
 import { ProductIconPicker } from './ProductIconPicker';
+import { AiButton, AiPanel, requestAi } from './ShopAi';
 import { CloudUploadField, type CloudUpload } from './uploads';
 import './product-management.css';
 
@@ -20,6 +21,10 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const [showAi, setShowAi] = useState(false);
+  const [description, setDescription] = useState(product?.description ?? '');
+  const [facts, setFacts] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -63,7 +68,7 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
   }
 
   return <Modal title={product ? `Edit ${product.name}` : 'Add product'} eyebrow="PRODUCTS & STOCK" onClose={onClose} wide>
-    <form className="form-stack" onSubmit={submit}>
+    <form className="form-stack" ref={formRef} onSubmit={submit}>
       <div className="form-grid">
         <Field label="Product name">
           <input name="name" defaultValue={product?.name} required minLength={2} maxLength={120} placeholder="e.g. Fresh milk" />
@@ -96,8 +101,23 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
         </Field>
       </div>
       <Field label="Description">
-        <textarea name="description" defaultValue={product?.description} maxLength={2000} rows={3} placeholder="Tell your customers a little about this product…" />
+        <textarea name="description" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} rows={3} placeholder="Tell your customers a little about this product…" />
       </Field>
+      <div><AiButton onClick={() => setShowAi(value => !value)}>Write with AI</AiButton></div>
+      {showAi && <AiPanel label="Generate description" disabled={busy}
+        request={(language, signal) => {
+          const form = new FormData(formRef.current!);
+          const name = String(form.get('name') ?? '').trim();
+          if (name.length < 2) return Promise.reject(new Error('Enter the product name first.'));
+          return requestAi('description', {
+            language, name, category: String(form.get('category') ?? ''), unit: String(form.get('unit') ?? ''),
+            facts: [facts, description].filter(Boolean).join('\n').slice(0, 700),
+          }, signal);
+        }} onUse={text => { setDescription(text); setShowAi(false); }} useLabel="Use description">
+        <Field label="Product facts (optional)" hint="Use details customers can see, such as pack size or flavour.">
+          <textarea value={facts} maxLength={500} rows={2} onChange={event => setFacts(event.target.value)} placeholder="e.g. 25 tea bags, unsweetened" />
+        </Field>
+      </AiPanel>}
       <ProductIconPicker value={emoji} onChange={setEmoji} />
       {product?.imageUrl && !photo && <div className="product-current-photo">
         {!removePhoto && <MediaImage src={product.imageUrl} alt="Current product" />}

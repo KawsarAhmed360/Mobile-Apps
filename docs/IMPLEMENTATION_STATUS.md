@@ -1,5 +1,18 @@
 # SmartShop — implementation status
 
+## Latest update — 4 December 2026: live reviews and discussions
+
+- Android **1.9 / versionCode 10** includes automatic updates for reviews, rating averages, comments, edits, deletions and reaction counts. The existing public event stream still broadcasts only invalidations; each account fetches its own permitted data.
+- One shared event stream per window now catches up whenever it connects/reconnects. Returning to the app, regaining network access or focusing the window also refreshes data automatically. Server heartbeats detect a silently stalled connection; ordinary background requests run every five seconds while push updates are unavailable and the page is visible.
+- Reviews and product discussions show the actual Live / Connecting / Reconnecting state. Temporary product-detail request failures keep the dialog and comment draft mounted.
+- Validation during this change: **78 automated tests passed**, including multi-client broadcasts and reconnection/fallback cases; TypeScript and web build passed. Isolated browser checks confirmed review/rating updates, comments, edits, reactions and draft preservation across independent viewers, including a small-screen browser and a blocked event stream. The user subsequently confirmed the reported issue was solved. Physical phone checks are left to the user.
+- `output/SmartShop-Latest.apk` is the current installation artifact; `output/SmartShop-Latest-QR.png` and `output/latest-phone-connection.txt` point to the current local download server. Restarting the development server regenerates these for the current connection.
+- From 4 December onward, prepare phone-ready builds but do not install, sign in or test on the user's phone unless they explicitly ask. The user will install and test each new APK.
+
+Source: `src/live-updates.ts`, `src/LiveStatus.tsx`, `src/api.ts`, `src/App.tsx`, `src/community.tsx`, `server/core.ts`. Regression coverage: `tests/live-updates.test.ts`, `tests/community.test.ts`.
+
+The following sections retain the earlier audit dated 5 November; their counts and statuses are historical.
+
 Updated: **5 November 2026**. Final scope: free local Mac server and a physical Huawei P10 on Android 9 over USB. The user cancelled Mac-off operation, paid billing and cloud deployment. No shop data migration occurred.
 
 ## Application features

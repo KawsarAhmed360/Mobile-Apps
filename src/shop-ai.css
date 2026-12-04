@@ -1,0 +1,24 @@
+.ai-button { white-space: normal; }
+.ai-panel { display: grid; gap: 14px; }
+.ai-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.ai-controls .field { min-width: 135px; margin: 0; }
+.ai-result { display: grid; justify-items: start; gap: 12px; padding: 14px; border: 1px solid #dce7d7; border-radius: 10px; background: #f4f8f1; color: #294936; font-size: 14px; line-height: 1.6; width: 100%; }
+.ai-result p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-result .field { width: 100%; }
+.ai-credit { display: inline-flex; align-items: center; gap: 6px; color: #40684e; font-size: 12px; font-weight: 600; }
+.ai-figures { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
+.ai-figures div { border-top: 1px solid #dce7d7; padding-top: 6px; }
+.ai-figures dt { font-size: 12px; }
+.ai-figures dd { font-weight: 650; overflow-wrap: anywhere; }
+.ai-product-list { width: 100%; list-style: none; }
+.ai-product-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; align-items: center; border-top: 1px solid #dce7d7; padding: 6px 0; }
+.ai-product-list .text-button { font-size: 14px; text-align: left; min-height: 36px; }
+.ai-fruit-nutrition { width: 100%; }
+.ai-nutrition-sources { display: grid; gap: 4px; font-size: 12px; }
+.ai-nutrition-sources a { color: #245739; text-decoration: underline; }
+.ai-reply { padding: 12px 0; }
+@media (max-width: 600px) {
+  .ai-controls { align-items: stretch; }
+  .ai-controls > * { flex: 1 1 135px; }
+  .ai-panel .field textarea, .ai-panel .field input, .ai-panel .field select { font-size: 16px; }
+}

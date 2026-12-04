@@ -1,5 +1,7 @@
 # Huawei P10-এ USB দিয়ে SmartShop চালানো
 
+**ব্যবহারকারীর নির্দেশ — ৪ ডিসেম্বর ২০২৬:** পরবর্তী কাজে assistant শুধু app-এর code, প্রয়োজনীয় যাচাই ও নতুন APK প্রস্তুত করবে। ফোনে install, login ও ব্যবহার পরীক্ষা ব্যবহারকারী নিজেই করবেন। আলাদা করে অনুরোধ না করলে assistant ফোনে install/login/test করবে না। নিচের সরাসরি USB install command ব্যবহারকারী চাইলে নিজে চালাতে পারেন।
+
 শেষ সিদ্ধান্ত: নিজের **Huawei P10, Android 9**, data cable ও Mac-এর local server ব্যবহার হবে। Emulator এবং paid cloud deployment ব্যবহার করা হচ্ছে না। App-এর interface APK-তে থাকবে; shared data ও ছবির জন্য Mac চালু থাকবে।
 
 ## ১. ফোন প্রস্তুত করো

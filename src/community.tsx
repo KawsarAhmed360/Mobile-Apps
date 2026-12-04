@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, MessageCircle, Pencil, RefreshCw, Send, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, MessageCircle, Pencil, RefreshCw, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import type { User } from '../shared/types';
 import { api, post } from './api';
 import { Empty, ErrorNotice, Field, Loading, SubmitButton } from './components';
+import { LiveStatus } from './LiveStatus';
+import { AiPanel, requestAi } from './ShopAi';
 
 interface ProductComment {
   id: number;
@@ -38,6 +40,10 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editBody, setEditBody] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [replyId, setReplyId] = useState<number | null>(null);
+  const [replyTopic, setReplyTopic] = useState('');
+  const compose = useRef<HTMLTextAreaElement>(null);
+  const canSuggestReply = user?.role === 'owner' || user?.role === 'staff';
 
   useEffect(() => {
     let cancelled = false;
@@ -103,10 +109,10 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
   return <section className="product-comments" aria-label="Product discussion">
     <div className="community-heading">
       <div><h3><MessageCircle size={20} /> Product discussion <span className="count-pill">{data?.total ?? 0}</span></h3><p>Comments are shared with the shop owner and everyone viewing this product.</p></div>
-      <span className="live-label"><span /> Live</span>
+      <LiveStatus />
     </div>
     {user ? <form className="comment-compose" onSubmit={submit}>
-      <Field label="Add a comment"><textarea rows={3} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={2000} required placeholder="Ask a question or share something helpful…" disabled={posting} /></Field>
+      <Field label="Add a comment"><textarea ref={compose} rows={3} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={2000} required placeholder="Ask a question or share something helpful…" disabled={posting} /></Field>
       <div className="comment-compose-footer"><small>Posting as <strong>{user.name}</strong></small><SubmitButton busy={posting} disabled={!body.trim()} className="button button-primary button-small"><Send size={16} />Post comment</SubmitButton></div>
     </form> : <div className="review-signin"><span>Join the conversation with your own account.</span><button className="text-button" onClick={onLogin}>Sign in to comment <Send size={15} /></button></div>}
     <ErrorNotice>{error || loadError}</ErrorNotice>
@@ -125,9 +131,23 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
             </div>
             {comment.userId === user?.id && editingId !== comment.id && <button className="comment-text-action" onClick={() => { setEditingId(comment.id); setEditBody(comment.body); setDeleteId(null); }} disabled={busyId !== null}><Pencil size={13} />Edit</button>}
             {(comment.userId === user?.id || user?.role === 'owner') && <button className="comment-text-action delete" onClick={() => { setDeleteId(comment.id); setEditingId(null); }} disabled={busyId !== null}><Trash2 size={13} />Delete</button>}
+            {canSuggestReply && comment.authorRole === 'customer' && <button type="button" className="comment-text-action" aria-expanded={replyId === comment.id}
+              onClick={() => { setReplyId(replyId === comment.id ? null : comment.id); setReplyTopic(''); }}><Sparkles size={15} />Suggest reply</button>}
             {busyId === comment.id && <LoaderCircle size={15} className="spin" aria-label="Updating comment" />}
           </div>
           {deleteId === comment.id && <div className="comment-delete-confirm" role="alert"><span>Delete this comment and its reactions?</span><div><button className="button button-outline button-small" onClick={() => setDeleteId(null)} disabled={busyId !== null}>Cancel</button><button className="button button-danger button-small" onClick={() => remove(comment.id)} disabled={busyId !== null}>Delete comment</button></div></div>}
+          {canSuggestReply && replyId === comment.id && <div className="ai-reply"><AiPanel label="Draft reply" disabled={posting}
+            request={(language, signal) => requestAi('reply', { language, productId, commentId: comment.id, topic: replyTopic || undefined }, signal)}
+            onUse={text => {
+              const next = [body.trim(), text].filter(Boolean).join('\n\n');
+              if (posting || next.length > 2000) { setError('Shorten your comment draft before inserting the reply.'); return; }
+              setError(''); setBody(next); setReplyId(null); compose.current?.focus();
+            }} useLabel="Use reply in comment">
+            <Field label="Reply topic"><select value={replyTopic} onChange={event => setReplyTopic(event.target.value)}>
+              <option value="">Detect topic</option><option value="availability">Availability</option><option value="price">Price</option>
+              <option value="details">Product details</option><option value="feedback">Feedback</option><option value="other">Other</option>
+            </select></Field>
+          </AiPanel></div>}
         </div>
       </article>)}
     </div>}

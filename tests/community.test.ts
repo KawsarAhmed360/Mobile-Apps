@@ -139,4 +139,65 @@ describe('Shared product comments and live reactions', () => {
       assert.match(reactionEvent, /"type":"reactions"/);
     } finally { await reader.cancel(); controller.abort(); }
   });
+
+  it('keeps multiple viewers current for reviews, ratings, comment edits, deletes and reactions', { timeout: 15_000 }, async () => {
+    const streams: { controller: AbortController; reader: ReadableStreamDefaultReader<Uint8Array>; next: () => Promise<any> }[] = [];
+    try {
+      for (let i = 0; i < 3; i++) {
+        const controller = new AbortController();
+        const response = await fetch(`${base}/api/events`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]) });
+        assert.equal(response.headers.get('x-accel-buffering'), 'no');
+        assert.match(response.headers.get('cache-control')!, /no-transform/);
+        const reader = response.body!.getReader();
+        let buffered = '';
+        const decoder = new TextDecoder();
+        const next = async () => {
+          while (true) {
+            const end = buffered.indexOf('\n\n');
+            if (end >= 0) {
+              const message = buffered.slice(0, end); buffered = buffered.slice(end + 2);
+              if (message.startsWith('event: change\n')) return JSON.parse(message.split('\ndata: ')[1]);
+            } else {
+              const result = await reader.read();
+              assert.equal(result.done, false, 'The live stream must remain open.');
+              buffered += decoder.decode(result.value, { stream: true });
+            }
+          }
+        };
+        streams.push({ controller, reader, next });
+      }
+      const expectAll = async (type: string) => {
+        for (const message of await Promise.all(streams.map(stream => stream.next()))) {
+          assert.deepEqual(message, { type, productId: 1 }); // No account/private details in the public stream.
+        }
+      };
+      for (const rating of [2, 5]) {
+        const review = await request('/api/products/1/reviews', secondCustomer, { rating, body: `Live review: ${rating} stars` });
+        assert.equal(review.status, 201);
+        await expectAll('reviews');
+        const reviews = (await request('/api/products/1/reviews')).body;
+        assert.equal(reviews.find((item: any) => item.id === review.body.id).rating, rating);
+        const product = (await request('/api/products/1')).body;
+        assert.equal(product.reviewCount, reviews.length);
+        assert.equal(product.averageRating, reviews.reduce((sum: number, item: any) => sum + item.rating, 0) / reviews.length);
+      }
+      const created = await request('/api/products/1/comments', customer, { body: 'Appears on every open phone' });
+      assert.equal(created.status, 201); await expectAll('comments');
+      const path = `/api/comments/${created.body.id}`;
+      assert.equal((await request(path, customer, { body: 'Edited live on every phone' }, 'PATCH')).status, 200);
+      await expectAll('comments');
+      assert.equal((await request(`${path}/reaction`, secondCustomer, { value: 'like' }, 'PUT')).status, 200);
+      await expectAll('reactions');
+      for (const token of [owner, secondCustomer, undefined]) {
+        const item = (await request('/api/products/1/comments', token)).body.items[0];
+        assert.equal(item.body, 'Edited live on every phone'); assert.equal(item.likes, 1);
+        assert.equal(item.myReaction, token === secondCustomer ? 'like' : null);
+      }
+      assert.equal((await request(path, customer, undefined, 'DELETE')).status, 200);
+      await expectAll('comments');
+      assert.equal((await request('/api/products/1/comments')).body.total, 0);
+    } finally {
+      for (const stream of streams) { await stream.reader.cancel().catch(() => {}); stream.controller.abort(); }
+    }
+  });
 });

@@ -78,7 +78,23 @@ Customer product-এর review/comment দিতে পারে; Owner ও অ�
 
 সব username/password, role, customer ও হিসাব local SQLite-এ থাকে; password আসল লেখায় রাখা হয় না। Firebase Console-এর Authentication users-এ শুধু connected verification identities থাকবে। Firestore-এ shop data বা Storage-এ ছবি পাঠানো হয়নি। [বিস্তারিত data guide](docs/DATA_LOCATIONS_BN.md) পড়ো।
 
-## ১০. সমস্যা হলে
+## ১০. Gemini AI চালু করো
+
+1. [Google AI Studio → API keys](https://aistudio.google.com/api-keys) থেকে **Free tier** দেখায় এমন project বেছে **Create API key** চাপো। Project-এ Cloud Billing বন্ধ রাখো। **Verification needed** দেখালে Google AI Studio-এর **Verify project** ধাপটি শেষ করো। [Free tier যাচাইয়ের নির্দেশনা](https://aistudio.google.com/docs/verification)
+2. VS Code-এ `Mobile Apps` project-এর `.env` ফাইল খোলো। শেষে `GEMINI_API_KEY=` লিখে `=`-এর পরে key বসাও। Key চ্যাটে বা GitHub-এ দেবে না।
+3. যে Terminal-এ SmartShop চলছে সেখানে **Control+C** চাপো, তারপর `npm run dev:phone` চালাও। ফোনে নতুন সংস্করণ নেওয়ার জন্য Terminal-এর QR ব্যবহার করো। বাস্তব উত্তর পেতে Mac-এর internet ও local server চালু রাখো।
+
+| AI ফিচার | কোথায় দেখবে |
+| --- | --- |
+| পণ্যের বিবরণ | **Products & stock → Add product / Edit → Write with AI**। খসড়া দেখে **Use description**, তারপর Save। |
+| ব্যবসার সারাংশ | **Overview → AI Business Summary → Summarize today**। দিনের টাকার অঙ্ক সরাসরি SmartShop-এর রেকর্ড থেকে আসে। |
+| Shopping Assistant | Customer হিসেবে **Shop products → Ask SmartShop**। যেমন, «২০০ টাকার মধ্যে কী নাস্তা আছে?» |
+| প্রচারের caption | Owner হিসেবে **Products & stock → Promote → Facebook / WhatsApp**। খসড়া edit ও copy করা যায়। |
+| Comment-এর উত্তর | Owner/Staff হিসেবে পণ্যের **Product discussion → Suggest reply**। **Use reply in comment** দিয়ে খসড়া নাও, দেখে **Post comment** চাপো। |
+
+প্রতিটি ফিচারে বাংলা বা English বেছে নেওয়া যায়। ব্যবসার সারাংশের জন্য Gemini শুধু নাম ও অঙ্ক ছাড়া প্রবণতা পায়। Comment-এর জন্য শুধু বিষয় ও পণ্যের প্রকাশ্য তথ্য পায়। প্রশ্ন বা পণ্যের AI facts-এ ব্যক্তিগত তথ্য যোগ কোরো না। [Gemini-এর ফ্রি টিয়ারে তথ্যের ব্যবহার](https://aistudio.google.com/docs/terms#data-use-unpaid)
+
+## ১১. সমস্যা হলে
 
 ```bash
 npm run typecheck
