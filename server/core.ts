@@ -999,7 +999,7 @@ export function createApp(options: CoreOptions) {
     db, auth, staff, ownerOnly, getProduct: id => product(getProduct(id)),
     getSummary: () => {
       const date = dhakaDate();
-      const { sales, expenses, netProfit, dues } = dailyFigures(date);
+      const { sales, expenses, netProfit, dues, grossProfit, cashCollected, transactionCount } = dailyFigures(date);
       const yesterday = dhakaDate(new Date(Date.now() - 86_400_000));
       const yesterdaySales = Number(one('SELECT COALESCE(SUM(total),0) n FROM sales WHERE business_date=?', yesterday)!.n);
       const top = one(`SELECT COALESCE(i.product_name,p.name) name FROM sale_items i
@@ -1007,7 +1007,7 @@ export function createApp(options: CoreOptions) {
         WHERE s.business_date=? GROUP BY i.product_id,COALESCE(i.product_name,p.name)
         ORDER BY SUM(i.quantity*i.unit_price) DESC,i.product_id LIMIT 1`, date);
       const needsRestock = Boolean(one('SELECT 1 FROM products WHERE archived_at IS NULL AND stock<=reorder_level LIMIT 1'));
-      return { date, sales, expenses, netProfit, dues, topProduct: top?.name ?? null, yesterdaySales, needsRestock };
+      return { date, sales, expenses, netProfit, dues, topProduct: top?.name ?? null, yesterdaySales, needsRestock, grossProfit, cashCollected, transactionCount };
     },
   });
   app.use('/api', (_req, _res, next) => next(new ApiError(404, 'API endpoint not found.')));

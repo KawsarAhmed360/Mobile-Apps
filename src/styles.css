@@ -19,8 +19,11 @@
 .comment-compose-footer { margin-top: 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .comment-compose-footer > small { font-size: 11px; color: #657760; }
 .comment-compose-footer strong { font-weight: 600; color: #315d40; }
-.comments-list { display: flex; flex-direction: column; gap: 0; }
+.comments-list { display: flex; flex-direction: column; gap: 0; --reply-indent: clamp(10px, 3vw, 22px); }
 .comment-card { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 18px 0; border-bottom: 1px solid #edf0e9; }
+.comment-reply-card { border-inline-start: 2px solid #dbe8d9; padding-inline-start: 10px; }
+.comment-reply-to { display: block; color: #61755e; font-size: 11px; margin-bottom: 3px; }
+.comment-tombstone { grid-column: 1 / -1; color: #61755e; font-size: 13px; font-style: italic; }
 .comment-avatar { width: 36px; height: 36px; border-radius: 12px; background: #edf2e5; color: #557443; display: grid; place-items: center; font-size: 14px; font-weight: 650; }
 .comment-content { min-width: 0; }
 .comment-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 7px; }

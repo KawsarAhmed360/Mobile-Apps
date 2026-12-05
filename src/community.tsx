@@ -1,25 +1,34 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, MessageCircle, Pencil, RefreshCw, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, MessageCircle, Pencil, RefreshCw, Reply, Send, Sparkles, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import type { User } from '../shared/types';
 import { api, post } from './api';
 import { Empty, ErrorNotice, Field, Loading, SubmitButton } from './components';
 import { LiveStatus } from './LiveStatus';
 import { AiPanel, requestAi } from './ShopAi';
+import type { CommentPage, ProductComment } from '../shared/community';
+import { publicAiText } from '../shared/shop-ai';
 
-interface ProductComment {
-  id: number;
-  productId: number;
-  userId: number;
-  author: string;
-  authorRole: 'owner' | 'staff' | 'customer';
-  body: string;
-  likes: number;
-  dislikes: number;
-  myReaction: 'like' | 'dislike' | null;
-  createdAt: string;
-  updatedAt: string;
+function threadedComments(data: CommentPage | null) {
+  const children = new Map<number, ProductComment[]>();
+  for (const reply of data?.replies ?? []) {
+    if (reply.parentId == null) continue;
+    const siblings = children.get(reply.parentId) ?? [];
+    siblings.push(reply);
+    children.set(reply.parentId, siblings);
+  }
+  type Entry = { comment: ProductComment; depth: number; parent?: ProductComment };
+  const pending: Entry[] = (data?.items ?? []).map(comment => ({ comment, depth: 0 })).reverse();
+  const ordered: Entry[] = [];
+  while (pending.length) {
+    const entry = pending.pop()!;
+    ordered.push(entry);
+    const replies = children.get(entry.comment.id) ?? [];
+    for (let i = replies.length - 1; i >= 0; i--) {
+      pending.push({ comment: replies[i], depth: entry.depth + 1, parent: entry.comment });
+    }
+  }
+  return ordered;
 }
-interface CommentPage { items: ProductComment[]; total: number; page: number; pages: number }
 
 const commentTime = (value: string) => new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dhaka',
@@ -41,8 +50,10 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
   const [editBody, setEditBody] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [replyId, setReplyId] = useState<number | null>(null);
-  const [replyTopic, setReplyTopic] = useState('');
-  const compose = useRef<HTMLTextAreaElement>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [replyError, setReplyError] = useState('');
+  const [replyQuestion, setReplyQuestion] = useState('');
+  const [showReplyAi, setShowReplyAi] = useState(false);
   const canSuggestReply = user?.role === 'owner' || user?.role === 'staff';
 
   useEffect(() => {
@@ -72,6 +83,34 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not post your comment.'); }
     finally { setPosting(false); }
   };
+  const openReply = (comment: ProductComment, withAi: boolean) => {
+    if (!user) { onLogin(); return; }
+    setReplyId(comment.id);
+    setReplyError('');
+    setReplyQuestion(publicAiText(comment.body));
+    setShowReplyAi(withAi);
+  };
+  const setReplyDraft = (id: number, text: string) => setReplyDrafts(drafts => ({ ...drafts, [id]: text }));
+  const submitReply = async (event: FormEvent, parentId: number) => {
+    event.preventDefault();
+    const draft = replyDrafts[parentId]?.trim();
+    if (!draft || posting) return;
+    setPosting(true);
+    setReplyError('');
+    try {
+      await post<ProductComment>(`/products/${productId}/comments`, { body: draft, parentId });
+      setReplyDrafts(drafts => {
+        const next = { ...drafts };
+        delete next[parentId];
+        return next;
+      });
+      setReplyId(null);
+      refresh();
+      onSuccess('Reply posted in the discussion.');
+    } catch (err) {
+      setReplyError(err instanceof Error ? err.message : 'Could not post your reply.');
+    } finally { setPosting(false); }
+  };
   const react = async (comment: ProductComment, value: 'like' | 'dislike') => {
     if (!user) { onLogin(); return; }
     if (busyId !== null) return;
@@ -81,7 +120,10 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ value: comment.myReaction === value ? null : value }),
       });
-      setData(current => current ? { ...current, items: current.items.map(item => item.id === updated.id ? updated : item) } : current);
+      setData(current => current ? { ...current,
+        items: current.items.map(item => item.id === updated.id ? updated : item),
+        replies: current.replies?.map(item => item.id === updated.id ? updated : item),
+      } : current);
       refresh();
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not update your reaction.'); }
     finally { setBusyId(null); }
@@ -112,15 +154,20 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
       <LiveStatus />
     </div>
     {user ? <form className="comment-compose" onSubmit={submit}>
-      <Field label="Add a comment"><textarea ref={compose} rows={3} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={2000} required placeholder="Ask a question or share something helpful…" disabled={posting} /></Field>
+      <Field label="Add a comment"><textarea rows={3} value={body} onChange={event => setBody(event.target.value)} minLength={1} maxLength={2000} required placeholder="Ask a question or share something helpful…" disabled={posting} /></Field>
       <div className="comment-compose-footer"><small>Posting as <strong>{user.name}</strong></small><SubmitButton busy={posting} disabled={!body.trim()} className="button button-primary button-small"><Send size={16} />Post comment</SubmitButton></div>
     </form> : <div className="review-signin"><span>Join the conversation with your own account.</span><button className="text-button" onClick={onLogin}>Sign in to comment <Send size={15} /></button></div>}
     <ErrorNotice>{error || loadError}</ErrorNotice>
     {loadError && <button className="text-button" onClick={refresh}><RefreshCw size={15} />Retry comments</button>}
     {loading && !data ? <Loading label="Loading the conversation…" /> : !data?.items.length && !loadError ? <Empty title="Start a conversation" message="Questions and comments about this product will appear here for everyone." /> : <div className="comments-list" aria-busy={loading}>
-      {data?.items.map(comment => <article className="comment-card" key={comment.id}>
+      {threadedComments(data).map(({ comment, depth, parent }) => <article
+        className={`comment-card${depth ? ' comment-reply-card' : ''}`} key={comment.id}
+        data-comment-id={comment.id} data-parent-id={comment.parentId ?? undefined}
+        style={depth ? { marginInlineStart: `calc(${Math.min(depth, 3)} * var(--reply-indent))` } : undefined}>
+        {comment.deleted ? <p className="comment-tombstone">Comment deleted</p> : <>
         <div className="comment-avatar" aria-hidden="true">{comment.author.charAt(0).toUpperCase()}</div>
         <div className="comment-content">
+          {parent && <small className="comment-reply-to">{parent.deleted ? 'Reply to a deleted comment' : `Reply to ${parent.author}`}</small>}
           <div className="comment-meta"><div><strong>{comment.author}</strong>{comment.authorRole !== 'customer' && <span className="comment-role">{comment.authorRole === 'owner' ? 'Shop owner' : 'Shop staff'}</span>}{comment.userId === user?.id && <span className="comment-you">You</span>}</div><time dateTime={comment.createdAt}>{commentTime(comment.createdAt)}</time></div>
           {editingId === comment.id ? <form className="comment-edit" onSubmit={event => edit(event, comment.id)}><Field label="Edit your comment"><textarea rows={3} minLength={1} maxLength={2000} value={editBody} onChange={event => setEditBody(event.target.value)} required /></Field><div className="form-actions"><button type="button" className="button button-outline button-small" onClick={() => setEditingId(null)} disabled={busyId !== null}><X size={15} />Cancel</button><SubmitButton busy={busyId === comment.id} className="button button-primary button-small"><Check size={15} />Save changes</SubmitButton></div></form> : <p className="comment-body">{comment.body}</p>}
           {comment.updatedAt !== comment.createdAt && <small className="comment-edited">Edited</small>}
@@ -131,24 +178,32 @@ export function ProductComments({ productId, user, revision, onLogin, onSuccess 
             </div>
             {comment.userId === user?.id && editingId !== comment.id && <button className="comment-text-action" onClick={() => { setEditingId(comment.id); setEditBody(comment.body); setDeleteId(null); }} disabled={busyId !== null}><Pencil size={13} />Edit</button>}
             {(comment.userId === user?.id || user?.role === 'owner') && <button className="comment-text-action delete" onClick={() => { setDeleteId(comment.id); setEditingId(null); }} disabled={busyId !== null}><Trash2 size={13} />Delete</button>}
-            {canSuggestReply && comment.authorRole === 'customer' && <button type="button" className="comment-text-action" aria-expanded={replyId === comment.id}
-              onClick={() => { setReplyId(replyId === comment.id ? null : comment.id); setReplyTopic(''); }}><Sparkles size={15} />Suggest reply</button>}
+            <button type="button" className="comment-text-action" disabled={posting} aria-expanded={replyId === comment.id}
+              onClick={() => openReply(comment, false)}><Reply size={15} />Reply</button>
+            {canSuggestReply && comment.userId !== user?.id && <button type="button" className="comment-text-action" disabled={posting}
+              onClick={() => openReply(comment, true)}><Sparkles size={15} />Suggest reply</button>}
             {busyId === comment.id && <LoaderCircle size={15} className="spin" aria-label="Updating comment" />}
           </div>
-          {deleteId === comment.id && <div className="comment-delete-confirm" role="alert"><span>Delete this comment and its reactions?</span><div><button className="button button-outline button-small" onClick={() => setDeleteId(null)} disabled={busyId !== null}>Cancel</button><button className="button button-danger button-small" onClick={() => remove(comment.id)} disabled={busyId !== null}>Delete comment</button></div></div>}
-          {canSuggestReply && replyId === comment.id && <div className="ai-reply"><AiPanel label="Draft reply" disabled={posting}
-            request={(language, signal) => requestAi('reply', { language, productId, commentId: comment.id, topic: replyTopic || undefined }, signal)}
-            onUse={text => {
-              const next = [body.trim(), text].filter(Boolean).join('\n\n');
-              if (posting || next.length > 2000) { setError('Shorten your comment draft before inserting the reply.'); return; }
-              setError(''); setBody(next); setReplyId(null); compose.current?.focus();
-            }} useLabel="Use reply in comment">
-            <Field label="Reply topic"><select value={replyTopic} onChange={event => setReplyTopic(event.target.value)}>
-              <option value="">Detect topic</option><option value="availability">Availability</option><option value="price">Price</option>
-              <option value="details">Product details</option><option value="feedback">Feedback</option><option value="other">Other</option>
-            </select></Field>
-          </AiPanel></div>}
-        </div>
+          {deleteId === comment.id && <div className="comment-delete-confirm" role="alert"><span>Delete this comment? Replies stay in the discussion.</span><div><button className="button button-outline button-small" onClick={() => setDeleteId(null)} disabled={busyId !== null}>Cancel</button><button className="button button-danger button-small" onClick={() => remove(comment.id)} disabled={busyId !== null}>Delete comment</button></div></div>}
+          {user && replyId === comment.id && <div className="ai-reply">
+            {canSuggestReply && showReplyAi && <AiPanel label="Draft reply" disabled={posting || replyQuestion.trim().length < 3}
+              request={(language, signal) => requestAi('reply', { language, productId, commentId: comment.id, question: replyQuestion }, signal)}
+              onUse={text => { setReplyDraft(comment.id, text); setShowReplyAi(false); }} useLabel="Use draft in this reply">
+              <Field label="Question for AI" hint="Review the question and remove names, order details or other private information.">
+                <textarea value={replyQuestion} onChange={event => setReplyQuestion(event.target.value)} rows={3} maxLength={2000} />
+              </Field>
+            </AiPanel>}
+            <form className="comment-edit" onSubmit={event => submitReply(event, comment.id)}>
+              <Field label={`Reply to ${comment.author}`}><textarea rows={3} value={replyDrafts[comment.id] ?? ''}
+                onChange={event => setReplyDraft(comment.id, event.target.value)} maxLength={2000} required disabled={posting} /></Field>
+              <ErrorNotice>{replyError}</ErrorNotice>
+              <div className="form-actions">
+                <button type="button" className="button button-outline button-small" onClick={() => setReplyId(null)} disabled={posting}>Cancel</button>
+                <SubmitButton busy={posting} disabled={!replyDrafts[comment.id]?.trim()} className="button button-primary button-small"><Send size={15} />Post reply</SubmitButton>
+              </div>
+            </form>
+          </div>}
+        </div></>}
       </article>)}
     </div>}
     {data && data.pages > 1 && <div className="pagination comments-pagination"><span>Comments · page {page} of {data.pages}</span><div><button className="button button-outline button-small" onClick={() => setPage(value => value - 1)} disabled={page <= 1 || loading}><ChevronLeft size={15} />Previous</button><button className="button button-outline button-small" onClick={() => setPage(value => value + 1)} disabled={page >= data.pages || loading}>Next<ChevronRight size={15} /></button></div></div>}

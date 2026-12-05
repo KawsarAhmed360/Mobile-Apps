@@ -44,7 +44,7 @@ export function fruitNutrition(name: string, category: string, language: AiLangu
 }
 
 export function asksForNutrition(question: string) {
-  return /\b(nutri\w*|vitamins?|minerals?|fib(?:re|er)|potassium|folate|pusti|pushti|posti)\b|পুষ্টি|পুস্টি|ভিটামিন|আঁশ|ফাইবার|খনিজ|পটাশ/iu.test(question);
+  return /\b(nutri\w*|vitamins?|minerals?|fib(?:re|er)|potassium|folate|calories|calorie|carbs?|carbohydrates?|protein|sugars?|fat|pusti|pushti|posti)\b|পুষ্টি|পুস্টি|ভিটামিন|আঁশ|ফাইবার|খনিজ|পটাশ|ক্যালোরি|ক্যালরি|প্রোটিন|শর্করা|চিনি/iu.test(question);
 }
 
 export function asksForFruitStock(question: string) {

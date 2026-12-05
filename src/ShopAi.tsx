@@ -66,14 +66,20 @@ export function AiPanel<Result extends AiDraft>({ request, label, children, disa
         ? 'Shop stock and nutrition references'
         : <><Sparkles size={14} /> Generated with Gemini</>}</span>
       {renderResult ? renderResult(result) : <p>{result.text}</p>}
+      {!!result.sources?.length && <div className="ai-nutrition-sources" aria-label="Online references checked">
+        <strong>Online references checked</strong>
+        {result.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>)}
+      </div>}
       {onUse && <button type="button" className="button button-outline" onClick={() => onUse(result.text)}>{useLabel ?? 'Use draft'}</button>}
     </div>}
   </div>;
 }
 
 export function BusinessSummary({ onClose }: { onClose: () => void }) {
+  const [question, setQuestion] = useState('');
   return <Modal title="AI Business Summary" onClose={onClose}>
-    <AiPanel label="Summarize today" request={(language, signal) => requestAi<AiSummary>('summary', { language }, signal)}
+    <AiPanel label={question.trim() ? 'Answer question' : 'Summarize today'}
+      request={(language, signal) => requestAi<AiSummary>('summary', { language, question }, signal)}
       renderResult={({ text, figures }) => <><p>{text}</p>
         <dl className="ai-figures">
           <div><dt>Date</dt><dd>{dayLabel(figures.date)}</dd></div>
@@ -82,7 +88,12 @@ export function BusinessSummary({ onClose }: { onClose: () => void }) {
           <div><dt>Net profit</dt><dd>{money(figures.netProfit)}</dd></div>
           <div><dt>Customer dues</dt><dd>{money(figures.dues)}</dd></div>
           <div><dt>Top product by sales value</dt><dd>{figures.topProduct ?? '—'}</dd></div>
-        </dl></>} />
+        </dl></>}>
+      <Field label="Business question (optional)" hint="Ask about today’s figures or compare today’s sales with yesterday. Leave customer details and amounts out of the question.">
+        <textarea value={question} onChange={event => setQuestion(event.target.value)} rows={2} maxLength={500}
+          placeholder="আজকের বিক্রি গতকালের তুলনায় কেমন?" />
+      </Field>
+    </AiPanel>
   </Modal>;
 }
 
@@ -109,12 +120,15 @@ function CaptionEditor({ initialText }: { initialText: string }) {
 
 export function ProductPromotion({ product, onClose }: { product: Product; onClose: () => void }) {
   const [channel, setChannel] = useState('facebook');
+  const [captionRequest, setCaptionRequest] = useState('');
   return <Modal title="Create promotional post" eyebrow={product.name} onClose={onClose}>
-    <AiPanel label="Create caption" request={(language, signal) => requestAi('promotion', { language, channel, productId: product.id }, signal)}
+    <AiPanel label="Create caption" request={(language, signal) => requestAi('promotion', { language, channel, productId: product.id, request: captionRequest }, signal)}
       renderResult={result => <CaptionEditor key={result.text} initialText={result.text} />}>
       <Field label="Platform"><select value={channel} onChange={event => setChannel(event.target.value)}>
         <option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option>
       </select></Field>
+      <Field label="Caption request (optional)"><textarea value={captionRequest} onChange={event => setCaptionRequest(event.target.value)}
+        rows={2} maxLength={500} placeholder="e.g. Write two friendly lines focused on price and pack size." /></Field>
     </AiPanel>
   </Modal>;
 }
@@ -126,7 +140,8 @@ const nutritionSources = {
 
 function ShoppingAnswer({ answer, onSelect }: { answer: AiShoppingAnswer; onSelect: (product: Product) => void }) {
   const bangla = answer.language === 'bn';
-  const sources = Array.from(new Set(answer.products.flatMap(product => product.nutrition ? [product.nutrition.source] : [])));
+  const sources = Array.from(new Set(answer.products.flatMap(product => product.nutrition ? [product.nutrition.source] : [])))
+    .filter(source => !answer.sources?.some(reference => reference.url === nutritionSources[source].url));
   return <>
     <p>{answer.text}</p>
     {answer.products.length > 0 && <ul className="ai-product-list">

@@ -122,6 +122,46 @@ describe('Shared product comments and live reactions', () => {
     assert.equal(persisted.items[0].body, 'Public comment 4');
   });
 
+  it('groups replies by their exact parent across pagination, live updates and deletion', { timeout: 15_000 }, async () => {
+    const first = (await request('/api/products/1/comments', customer, { body: 'Original customer question' })).body;
+    const other = (await request('/api/products/1/comments', secondCustomer, { body: 'A separate question' })).body;
+    const acrossProducts = await request('/api/products/2/comments', owner, { parentId: first.id, body: 'Wrong product' });
+    assert.equal(acrossProducts.status, 404);
+    assert.equal((await request('/api/products/1/comments', undefined, { parentId: first.id, body: 'No account' })).status, 401);
+
+    const response = await fetch(`${base}/api/events`, { signal: AbortSignal.timeout(5_000) });
+    const reader = response.body!.getReader();
+    let reply: any;
+    try {
+      await reader.read();
+      const posted = await request('/api/products/1/comments', owner, { parentId: first.id, body: 'Answer to first question' });
+      assert.equal(posted.status, 201);
+      reply = posted.body;
+      assert.equal(reply.parentId, first.id);
+      assert.match(new TextDecoder().decode((await reader.read()).value), /"type":"comments","productId":1/);
+    } finally { await reader.cancel(); }
+    const nested = (await request('/api/products/1/comments', secondCustomer, { parentId: reply.id, body: 'A follow-up question' })).body;
+    assert.equal(nested.parentId, reply.id);
+    const pageOne = (await request('/api/products/1/comments?page=1&limit=1')).body;
+    assert.deepEqual(pageOne.items.map((item: any) => item.id), [other.id]);
+    assert.deepEqual(pageOne.replies, []);
+    assert.equal(pageOne.total, 4);
+    assert.equal(pageOne.pages, 2);
+    const pageTwo = (await request('/api/products/1/comments?page=2&limit=1', secondCustomer)).body;
+    assert.deepEqual(pageTwo.items.map((item: any) => item.id), [first.id]);
+    assert.deepEqual(pageTwo.replies.map((item: any) => [item.id, item.parentId]), [[reply.id, first.id], [nested.id, reply.id]]);
+    assert.equal((await request(`/api/comments/${first.id}`, customer, undefined, 'DELETE')).status, 200);
+    assert.equal((await request('/api/products/1/comments', owner, { parentId: first.id, body: 'Reply to removed comment' })).status, 404);
+    await stop(); await start();
+    const after = (await request('/api/products/1/comments')).body;
+    const removed = after.items.find((item: any) => item.id === first.id);
+    assert.equal(removed.deleted, true);
+    assert.equal(removed.body, '');
+    assert.equal(removed.userId, 0);
+    assert.equal(after.total, 3);
+    assert.equal(after.replies[1].parentId, reply.id);
+  });
+
   it('broadcasts comment and reaction invalidations to other connected clients', async () => {
     const controller = new AbortController();
     const response = await fetch(`${base}/api/events`, { signal: controller.signal });

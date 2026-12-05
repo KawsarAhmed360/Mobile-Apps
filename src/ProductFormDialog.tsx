@@ -25,6 +25,7 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
   const [showAi, setShowAi] = useState(false);
   const [description, setDescription] = useState(product?.description ?? '');
   const [facts, setFacts] = useState('');
+  const [descriptionRequest, setDescriptionRequest] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,11 +113,14 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
           return requestAi('description', {
             language, name, category: String(form.get('category') ?? ''), unit: String(form.get('unit') ?? ''),
             facts: [facts, description].filter(Boolean).join('\n').slice(0, 700),
+            request: descriptionRequest,
           }, signal);
         }} onUse={text => { setDescription(text); setShowAi(false); }} useLabel="Use description">
         <Field label="Product facts (optional)" hint="Use details customers can see, such as pack size or flavour.">
           <textarea value={facts} maxLength={500} rows={2} onChange={event => setFacts(event.target.value)} placeholder="e.g. 25 tea bags, unsweetened" />
         </Field>
+        <Field label="Description request (optional)"><textarea value={descriptionRequest}
+          onChange={event => setDescriptionRequest(event.target.value)} maxLength={500} rows={2} placeholder="e.g. Write one short line about pack size and flavour." /></Field>
       </AiPanel>}
       <ProductIconPicker value={emoji} onChange={setEmoji} />
       {product?.imageUrl && !photo && <div className="product-current-photo">

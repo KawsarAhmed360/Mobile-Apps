@@ -20,17 +20,28 @@ test('shop AI respects account roles, sends limited context and returns reviewab
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const realFetch = globalThis.fetch;
   const inputs: Record<string, unknown>[] = [];
+  const webLookups: string[] = [];
   let providerStatus = 200;
   t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
     if (url.startsWith(base)) return realFetch(url, options);
+    if (url.startsWith('https://www.fda.gov/')) {
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.body, undefined);
+      assert.equal(options.headers, undefined);
+      webLookups.push(url);
+      return new Response('<table><tr><th>Fruit</th><th>Potassium (mg)</th></tr><tr><td>Apple (242 g)</td><td>260</td></tr></table>',
+        { headers: { 'Content-Type': 'text/html' } });
+    }
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
     assert.equal(new Headers(options.headers).get('x-goog-api-key'), 'test-only-key');
     const body = JSON.parse(String(options.body));
     assert.equal(body.generationConfig.responseMimeType, 'application/json');
     assert.equal(body.tools, undefined);
-    inputs.push(JSON.parse(body.contents[0].parts[0].text));
+    const input = JSON.parse(body.contents[0].parts[0].text);
+    inputs.push(input);
     if (providerStatus !== 200) return Response.json({ error: { message: 'provider-only error detail' } }, { status: providerStatus });
-    const reply = { text: 'Sample generated draft', ...(body.generationConfig.responseJsonSchema.properties.productIds ? { productIds: [6, 5, 8, 99999] } : {}) };
+    const reply = { text: input.availableFigures ? 'Sales: {{SALES}}; top product: {{TOP_PRODUCT}}.' : 'Sample generated draft',
+      ...(body.generationConfig.responseJsonSchema.properties.productIds ? { productIds: [6, 5, 8, 99999] } : {}) };
     return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(reply) }] } }] });
   });
 
@@ -47,7 +58,7 @@ test('shop AI respects account roles, sends limited context and returns reviewab
   const comment = await request('/products/1/comments', { body: 'Is this in stock? My email is private@example.test' }, customer);
   assert.equal(comment.status, 201);
   const replyInput = { productId: 1, commentId: comment.data.id };
-  const description = { name: 'Green Tea', category: 'Beverages', unit: 'box', facts: '25 tea bags, contact private@example.test' };
+  const description = { name: 'Green Tea', category: 'Beverages', unit: 'box', facts: '25 tea bags, contact private@example.test', request: 'Focus on the pack size.' };
   assert.equal((await request('/ai/shopping', { question: 'What snacks are available?' })).status, 401);
   for (const [path, body] of [['description', description], ['summary', {}], ['promotion', { productId: 1, channel: 'facebook' }], ['reply', replyInput]] as const) {
     assert.equal((await request(`/ai/${path}`, body, customer)).status, 403);
@@ -55,23 +66,27 @@ test('shop AI respects account roles, sends limited context and returns reviewab
   assert.equal(inputs.length, 0);
   assert.equal((await request('/ai/description', description, owner)).data.text, 'Sample generated draft');
   assert.equal(inputs[0].name, 'Green Tea');
+  assert.equal(inputs[0].request, 'Focus on the pack size.');
   assert.doesNotMatch(JSON.stringify(inputs[0]), /private@example\.test/);
   assert.equal((await request('/products/8')).data.description, 'A refreshing box of green tea bags.');
 
-  const summary = await request('/ai/summary', { language: 'en' }, owner);
+  const summary = await request('/ai/summary', { language: 'en', question: 'What were sales today, and which product sold the most by value?' }, owner);
   const dashboard = (await request('/dashboard', undefined, owner)).data;
   assert.equal(summary.status, 200);
   for (const field of ['sales', 'expenses', 'netProfit', 'dues']) assert.equal(summary.data.figures[field], dashboard[field]);
   assert.equal(summary.data.figures.topProduct, 'Miniket Rice');
-  assert.deepEqual(Object.keys(inputs[1]).sort(), ['expensesRecorded', 'needsRestock', 'netResult', 'outstandingBalances', 'salesRecorded', 'salesVersusYesterday']);
-  assert.ok(Object.values(inputs[1]).every(value => typeof value === 'string' || typeof value === 'boolean'));
+  assert.deepEqual(Object.keys(inputs[1]).sort(), ['availableFigures', 'expensesRecorded', 'needsRestock', 'netResult', 'outstandingBalances', 'question', 'salesRecorded', 'salesVersusYesterday']);
+  assert.doesNotMatch(JSON.stringify(inputs[1]), /Miniket Rice|19600|৳196|Ayesha Rahman/);
+  assert.match(summary.data.text, /৳196; top product: Miniket Rice/);
 
-  assert.equal((await request('/ai/promotion', { productId: 1, channel: 'whatsapp' }, owner)).status, 200);
+  assert.equal((await request('/ai/promotion', { productId: 1, channel: 'whatsapp', request: 'Make it one line.' }, owner)).status, 200);
   assert.equal(inputs[2].channel, 'whatsapp');
+  assert.equal(inputs[2].request, 'Make it one line.');
   assert.doesNotMatch(JSON.stringify(inputs[2]), /supplier|reorderLevel|6400/);
   assert.equal((await request('/ai/reply', { ...replyInput, productId: 2 }, owner)).status, 404);
-  assert.equal((await request('/ai/reply', replyInput, owner)).status, 200);
-  assert.equal(inputs[3].topic, 'availability');
+  assert.equal((await request('/ai/reply', { ...replyInput, question: 'Is this in stock and what is the price per kg? private@example.test' }, owner)).status, 200);
+  assert.equal(inputs[3].question, 'Is this in stock and what is the price per kg? [removed]');
+  assert.equal(inputs[3].topic, undefined);
   assert.doesNotMatch(JSON.stringify(inputs[3]), /private@example\.test|Demo Customer/);
   assert.equal((await request('/products/1/comments')).data.total, 1);
 
@@ -97,6 +112,8 @@ test('shop AI respects account roles, sends limited context and returns reviewab
   assert.equal(fruitAnswer.data.products.find((product: { name: string }) => product.name === 'Dragon Fruit').nutrition, null);
   assert.match(JSON.stringify(inputs[5].products), /ফোলেট/);
   assert.doesNotMatch(JSON.stringify(inputs[5].products), /Apple Juice|Orange|Potato Chips/);
+  assert.match(JSON.stringify(inputs[5].onlineReferences), /Apple \(242 g\) \| 260/);
+  assert.equal(fruitAnswer.data.sources[0].url, webLookups[0]);
   providerStatus = 429;
   const fallback = await request('/ai/shopping', { question: 'Which fruits are in stock and what are their nutrients?', language: 'en' }, customer);
   assert.equal(fallback.status, 200);
