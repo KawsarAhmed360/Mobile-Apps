@@ -235,7 +235,7 @@ export async function signOutSession() {
   finally { clearTimeout(timeout); }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function apiResponse<T>(path: string, options: RequestInit, decode: (response: Response) => Promise<T>): Promise<T> {
   const requestContext = context();
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
@@ -256,7 +256,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     await refreshSession(requestContext);
     try { response = await request(); } catch { throw new ApiError('Could not reconnect to SmartShop. Please try again.', 0); }
   }
-  const data = await response.json().catch(() => null);
+  const data = response.ok ? await decode(response) : await response.json().catch(() => null);
   assertCurrent(requestContext);
   if (!response.ok) {
     const message = typeof data?.error === 'string' ? data.error : typeof data?.message === 'string' ? data.message : 'Something went wrong. Please try again.';
@@ -264,6 +264,19 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   if (data === null) throw new ApiError('The shop server returned an unexpected response. Check your API connection.', 0);
   return data as T;
+}
+
+export function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return apiResponse(path, options, response => response.json().catch(() => null));
+}
+
+export function downloadFromApi(path: string, type: string, options: RequestInit = {}): Promise<Blob> {
+  return apiResponse(path, options, response => {
+    if (response.headers.get('Content-Type')?.split(';')[0] !== type) {
+      throw new ApiError('The shop server returned an unexpected file.', 0);
+    }
+    return response.blob();
+  });
 }
 
 export function subscribeToChanges(onChange: () => void) {

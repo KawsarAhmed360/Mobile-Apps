@@ -7,7 +7,7 @@ export type ShopDocument = {
   shop: { name: string; address?: string; phone?: string; email?: string; logoUrl?: string | null };
   details?: DocumentField[];
   status?: 'PAID' | 'DUE';
-  sections: { title?: string; columns: string[]; rows: string[][] }[];
+  sections: { title?: string; description?: string; columns: string[]; rows: string[][] }[];
   totals?: DocumentField[];
   note?: string;
 };

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema id="SmartShopCrystalReport" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+  <xs:element name="SmartShopCrystalReport" msdata:IsDataSet="true" msdata:Locale="en-BD">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="ShopReportRows">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="SectionOrder" type="xs:int"/>
+              <xs:element name="RowOrder" type="xs:int"/>
+              <xs:element name="SectionTitle" type="xs:string"/>
+              <xs:element name="SectionNote" type="xs:string"/>
+              <xs:element name="Heading1" type="xs:string"/>
+              <xs:element name="Cell1" type="xs:string"/>
+              <xs:element name="Heading2" type="xs:string"/>
+              <xs:element name="Cell2" type="xs:string"/>
+              <xs:element name="Heading3" type="xs:string"/>
+              <xs:element name="Cell3" type="xs:string"/>
+              <xs:element name="Heading4" type="xs:string"/>
+              <xs:element name="Cell4" type="xs:string"/>
+              <xs:element name="Heading5" type="xs:string"/>
+              <xs:element name="Cell5" type="xs:string"/>
+              <xs:element name="Heading6" type="xs:string"/>
+              <xs:element name="Cell6" type="xs:string"/>
+              <xs:element name="Heading7" type="xs:string"/>
+              <xs:element name="Cell7" type="xs:string"/>
+              <xs:element name="ShopName" type="xs:string" minOccurs="0"/>
+              <xs:element name="Tagline" type="xs:string" minOccurs="0"/>
+              <xs:element name="OwnerName" type="xs:string" minOccurs="0"/>
+              <xs:element name="Address" type="xs:string" minOccurs="0"/>
+              <xs:element name="Phone" type="xs:string" minOccurs="0"/>
+              <xs:element name="Email" type="xs:string" minOccurs="0"/>
+              <xs:element name="OpeningHours" type="xs:string" minOccurs="0"/>
+              <xs:element name="MapCoordinates" type="xs:string" minOccurs="0"/>
+              <xs:element name="Period" type="xs:string" minOccurs="0"/>
+              <xs:element name="GeneratedAt" type="xs:string" minOccurs="0"/>
+              <xs:element name="Logo" type="xs:base64Binary" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -20,12 +20,13 @@ import { AiButton, BusinessSummary, ProductPromotion, ShoppingAssistant } from '
 import { DeleteProductDialog, ProductFormDialog } from './ProductFormDialog';
 import { PdfDownloadButton } from './PdfDownloadButton';
 import { ReportsDialog } from './ReportsDialog';
+import { CrystalReportDialog } from './CrystalReportDialog';
 import { HelpPage } from './HelpPage';
 import { asCents, dayLabel, Empty, ErrorNotice, Field, Loading, Modal, money, ProductArt, SubmitButton } from './components';
 
 type Page = 'dashboard' | 'inventory' | 'sales' | 'customers' | 'catalog' | 'shop' | 'settings' | 'help';
 type NavigationItem = { id: Page; label: string; mobileLabel?: string; icon: typeof CircleHelp };
-type Dialog = 'login' | 'product' | 'product-edit' | 'product-delete' | 'purchase' | 'expense' | 'reports' | 'account' | 'connection' | 'ai-summary' | 'ai-shopping' | 'ai-promotion' | null;
+type Dialog = 'login' | 'product' | 'product-edit' | 'product-delete' | 'purchase' | 'expense' | 'reports' | 'crystal-report' | 'account' | 'connection' | 'ai-summary' | 'ai-shopping' | 'ai-promotion' | null;
 function useRequest<T>(load: (signal: AbortSignal) => Promise<T>, revision: number) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,6 +155,7 @@ export default function App() {
           <div><p className="eyebrow"><span />{ownerView ? 'YOUR BUSINESS, AT A GLANCE' : 'WELCOME TO SMARTSHOP'}</p><h1>{pageTitles[page].title}</h1><p className="page-subtitle">{pageTitles[page].subtitle}</p></div>
           <div className="page-actions">
             {ownerView && (page === 'dashboard' || page === 'inventory' || page === 'sales') && <button className="button button-outline" onClick={() => setDialog('reports')}><FileText size={17} /> Reports & PDFs</button>}
+            {page === 'dashboard' && user?.role === 'owner' && <button className="button button-outline" onClick={() => setDialog('crystal-report')}><BarChart3 size={17} /> Crystal Report</button>}
             {ownerView && page === 'dashboard' && <><button className="button button-outline" onClick={() => setDialog('expense')}><Plus size={17} /> Add expense</button><button className="button button-primary" onClick={() => navigate('sales')}><Plus size={18} /> New sale</button></>}
             {page === 'dashboard' && staff && <AiButton onClick={() => setDialog('ai-summary')}>AI Business Summary</AiButton>}
             {page === 'catalog' && <AiButton onClick={() => setDialog(user ? 'ai-shopping' : 'login')}>Ask SmartShop</AiButton>}
@@ -187,6 +189,7 @@ export default function App() {
     {dialog === 'purchase' && staff && <PurchaseDialog revision={revision} onClose={() => setDialog(null)} onSuccess={notify} />}
     {dialog === 'expense' && staff && <ExpenseDialog onClose={() => setDialog(null)} onSuccess={message => { setDialog(null); notify(message); }} />}
     {dialog === 'reports' && staff && <ReportsDialog onClose={() => setDialog(null)} />}
+    {dialog === 'crystal-report' && user?.role === 'owner' && <CrystalReportDialog onClose={() => setDialog(null)} />}
     {dialog === 'ai-summary' && staff && <BusinessSummary onClose={() => setDialog(null)} />}
     {dialog === 'ai-promotion' && user?.role === 'owner' && managedProduct && <ProductPromotion product={managedProduct} onClose={() => setDialog(null)} />}
     {dialog === 'ai-shopping' && user && <ShoppingAssistant onClose={() => setDialog(null)} onSelect={product => { setDialog(null); setSelectedProduct(product); }} />}

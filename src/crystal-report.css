@@ -1,0 +1,86 @@
+.app-shell .modal:has(.crystal-report) { width: min(960px, calc(100% - 28px)); }
+.crystal-controls { margin-bottom: 20px; }
+.crystal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.crystal-note { color: #526653; font-size: 13px; line-height: 1.5; margin: 0; }
+.crystal-sheet {
+  color: #21352e;
+  background: #fff;
+  border: 1px solid #ccddd3;
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.crystal-cover {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 22px;
+  color: #fff;
+  background: linear-gradient(115deg, #103d35, #185b47);
+  border-bottom: 4px solid #cfaa66;
+}
+.crystal-logo {
+  width: 54px; height: 54px;
+  border-radius: 10px;
+  background: #eff7ed;
+  color: #185b47;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.crystal-logo img { width: 100%; height: 100%; object-fit: contain; }
+.crystal-brand p { margin: 0; font-size: 14px; color: #eef6e8; }
+.crystal-brand h3 { margin: 2px 0; font-size: clamp(18px, 3vw, 28px); letter-spacing: -.02em; line-height: 1.2; }
+.crystal-brand .crystal-tagline { color: #cbe0d2; font-size: 12px; }
+.crystal-period { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.crystal-period span { color: #cbe0d2; font-size: 11px; }
+.crystal-identity, .crystal-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(153px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.crystal-identity { padding: 16px 22px; background: #f1f6ef; }
+.crystal-sheet dt { color: #526653; margin-bottom: 4px; }
+.crystal-sheet dd { margin: 0; font-weight: 600; }
+.crystal-summary, .crystal-section { padding: 16px 22px 0; }
+.crystal-sheet h4 { color: #154e40; font-size: 15px; margin: 0 0 8px; }
+.crystal-summary dl > div { padding: 11px; border: 1px solid #dae7dc; border-radius: 8px; background: #f8faf6; }
+.crystal-summary dd { font-size: 16px; font-variant-numeric: tabular-nums; }
+.crystal-section p { margin: 0 0 8px; color: #526653; line-height: 1.5; }
+.crystal-scroll { overflow: auto; border: 1px solid #dae7dc; border-radius: 8px; }
+.crystal-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
+.crystal-scroll th, .crystal-scroll td { padding: 7px 9px; min-width: 75px; vertical-align: top; overflow-wrap: anywhere; }
+.crystal-scroll th { background: #e8f2e8; color: #244738; font-size: 12px; }
+.crystal-scroll tbody tr:not(:last-child) { border-bottom: 1px solid #e6eee5; }
+.crystal-scroll tbody tr:nth-child(even) { background: #f8faf6; }
+.crystal-section .crystal-empty { padding: 8px 10px; background: #f8faf6; border-radius: 8px; margin: 0; }
+.crystal-footer { margin: 18px 22px 10px; padding-top: 8px; border-top: 1px solid #dae7dc; color: #526653; font-size: 11px; }
+
+@media (max-width: 600px) {
+  .crystal-cover { grid-template-columns: auto 1fr; row-gap: 10px; padding: 14px; }
+  .crystal-period { grid-column: 2; }
+  .crystal-identity, .crystal-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crystal-identity, .crystal-summary, .crystal-section { padding-left: 12px; padding-right: 12px; }
+  .crystal-logo { width: 42px; height: 42px; }
+}
+
+@media print {
+  body:has(.crystal-sheet) .app-shell { display: block; }
+  body:has(.crystal-sheet) .app-shell > :not(.modal:has(.crystal-sheet)),
+  .crystal-sheet ~ *, .modal:has(.crystal-sheet) .modal-heading,
+  .modal:has(.crystal-sheet) .crystal-controls { display: none !important; }
+  .app-shell .modal:has(.crystal-sheet) {
+    position: static; inset: auto; width: 100%; max-width: none; max-height: none; margin: 0;
+    padding: 0; overflow: visible; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .modal:has(.crystal-sheet)::backdrop { display: none; }
+  .crystal-sheet { overflow: visible; border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .crystal-cover, .crystal-identity, .crystal-summary, .crystal-scroll tr { break-inside: avoid; }
+  .crystal-section h4, .crystal-section p { break-after: avoid; }
+  .crystal-scroll { overflow: visible; }
+  .crystal-scroll th, .crystal-scroll td { min-width: 0; }
+  .crystal-scroll thead { display: table-header-group; }
+}

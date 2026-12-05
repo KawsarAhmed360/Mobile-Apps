@@ -12,6 +12,7 @@ import { documentMoney, type ShopDocument } from '../shared/document.js';
 import { customerHistoryDocument, customerPaymentDocument } from './ledger-documents.js';
 import { saleLineItems } from './sale-lines.js';
 import { mountReports } from './reports.js';
+import { mountCrystalReport } from './crystal-report.js';
 import { mountShopAi } from './shop-ai.js';
 import { GeminiError } from './gemini.js';
 import { catalogInput, catalogRpc, type CatalogInput } from './catalog-rpc.js';
@@ -20,7 +21,7 @@ import type { ProductPage } from '../shared/types.js';
 type Row = Record<string, any>;
 type Role = 'owner' | 'staff' | 'customer';
 type AuthRequest = Request & { user?: { id: number; role: Role; sessionId?: string } };
-export type CoreOptions = { db: SyncDatabase; transaction?: <T>(fn: () => T) => T; seed?: boolean; secret: string; demo?: boolean; ownerSetupCode: string; cloud?: boolean; verifyIdentity?: typeof verifyFirebaseIdToken; passwordRecovery?: PasswordRecovery };
+export type CoreOptions = { db: SyncDatabase; transaction?: <T>(fn: () => T) => T; seed?: boolean; secret: string; demo?: boolean; ownerSetupCode: string; cloud?: boolean; verifyIdentity?: typeof verifyFirebaseIdToken; passwordRecovery?: PasswordRecovery; renderCrystal?: (xml: string) => Promise<Buffer> };
 
 class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -995,6 +996,7 @@ export function createApp(options: CoreOptions) {
   mountCommunity(app, { db, auth, optionalAuth, notify, transaction });
   mountUploads(app, { db, auth, staff, notify });
   mountReports(app, { db, auth, staff, getShop: () => shopProfile(one('SELECT * FROM shop WHERE id=1')!) });
+  mountCrystalReport(app, { db, auth, ownerOnly, getShop: () => shopProfile(one('SELECT * FROM shop WHERE id=1')!), render: options.renderCrystal });
   mountShopAi(app, {
     db, auth, staff, ownerOnly, getProduct: id => product(getProduct(id)),
     getSummary: () => {
