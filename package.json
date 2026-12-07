@@ -28,6 +28,7 @@
     "@capacitor-firebase/authentication": "^8.6.0",
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",
+    "@litertjs/core": "2.6.0",
     "@trpc/client": "11.28.0",
     "@trpc/server": "11.28.0",
     "dotenv": "^17.4.2",

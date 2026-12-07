@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SmartShopPdfPlugin.class);
+        registerPlugin(ProductPhotoClassifierPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

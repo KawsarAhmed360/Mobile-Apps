@@ -40,6 +40,10 @@
 .product-icon-grid button:hover, .product-icon-grid button[aria-pressed=true] { background: #dcecd7; border-color: #81a37a; }
 .product-current-photo, .inventory-product-actions { display: flex; align-items: center; gap: 12px; }
 .product-current-photo img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; }
+.product-category-control, .product-category-suggestion { display: grid; min-width: 0; align-content: start; gap: 8px; }
+.product-category-suggestion .button { justify-self: start; max-width: 100%; text-align: left; white-space: normal; }
+.product-category-suggestion .button svg { flex-shrink: 0; }
+.product-category-suggestion p { margin: 0; font-size: .8rem; color: #516955; }
 .inventory-product-actions button { white-space: nowrap; }
 .product-delete-button { background: #ad3338; color: white; }
 .product-delete-button:hover { background: #87262a; }

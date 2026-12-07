@@ -5,6 +5,7 @@ import type { InventoryProduct } from '../shared/types';
 import { api, post } from './api';
 import { asCents, ErrorNotice, Field, Modal, SubmitButton } from './components';
 import { ProductIconPicker } from './ProductIconPicker';
+import { ProductCategorySuggestion } from './ProductCategorySuggestion';
 import { AiButton, AiPanel, requestAi } from './ShopAi';
 import { CloudUploadField, type CloudUpload } from './uploads';
 import './product-management.css';
@@ -16,6 +17,7 @@ type ProductDialogActions = { onClose: () => void; onSuccess: (message: string) 
 
 export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialogActions & { product?: InventoryProduct }) {
   const [emoji, setEmoji] = useState(product?.emoji || '📦');
+  const [category, setCategory] = useState(product?.category ?? '');
   const [photo, setPhoto] = useState<CloudUpload | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -74,10 +76,14 @@ export function ProductFormDialog({ product, onClose, onSuccess }: ProductDialog
         <Field label="Product name">
           <input name="name" defaultValue={product?.name} required minLength={2} maxLength={120} placeholder="e.g. Fresh milk" />
         </Field>
-        <Field label="Category">
-          <input name="category" defaultValue={product?.category} required list="product-categories" maxLength={60} placeholder="Choose or add a category" />
-          <datalist id="product-categories">{categories.map(value => <option key={value} value={value} />)}</datalist>
-        </Field>
+        <div className="product-category-control">
+          <Field label="Category">
+            <input name="category" value={category} onChange={event => setCategory(event.target.value)} required
+              list="product-categories" maxLength={60} placeholder="Choose or add a category" />
+            <datalist id="product-categories">{categories.map(value => <option key={value} value={value} />)}</datalist>
+          </Field>
+          <ProductCategorySuggestion category={category} onUse={setCategory} disabled={busy} />
+        </div>
         <Field label="Selling price (৳)">
           <input name="price" defaultValue={product ? (product.price / 100).toFixed(2) : undefined} type="number" min="0" max="1000000" step="0.01" required placeholder="0.00" />
         </Field>
