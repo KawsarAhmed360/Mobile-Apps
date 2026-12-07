@@ -6,7 +6,7 @@ Current scope, **5 November 2026**: a free local Mac server and a physical Huawe
 
 - [সহজ বাংলা গাইড](START_HERE_BN.md)
 - [USB দিয়ে ফোনে install](docs/PHONE_INSTALL_BN.md)
-- [ক্লাসের ১২টি requirement](docs/CLASS_DEMO_BN.md)
+- [ক্লাসের ২৪টি requirement ও demo guide](docs/CLASS_DEMO_BN.md)
 - [কোন তথ্য কোথায় থাকে](docs/DATA_LOCATIONS_BN.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [ERD PDF](docs/SmartShop_ERD.pdf) and [schema notes](docs/ERD.md)
@@ -65,4 +65,4 @@ Firebase project `smartshop-kawsar-20261104` has Android/web registrations and E
 
 SMS is off. Real inbox verification has not yet been recorded in this work. The initial course requirement for cloud-backed file uploads remains incomplete even though local photo upload works. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for remaining PDF requirements and test evidence.
 
-Final validation passed all 58 tests in 7 suites, TypeScript and the Android build. The USB APK was installed and launched on the Huawei P10 (Android 9); the user confirmed the Products screen displayed correctly. A real local Git repository exists. A remote repository and hosted workflow run have not been verified. Local data, credentials, backups and APK outputs are ignored by Git. Preserve `.data` and its backups.
+Local validation on 7 December 2026 passed all 81 automated tests, the web build and the Android debug APK build. An earlier USB build was confirmed on the Huawei P10 (Android 9). See [GitHub Actions](https://github.com/KawsarAhmed360/Mobile-Apps/actions) for hosted check results. Local data, credentials, backups and APK outputs are ignored by Git. Preserve `.data` and its backups.

@@ -7,6 +7,7 @@ passwords, tokens or account details are read or included in the document.
 """
 from __future__ import annotations
 
+from datetime import datetime
 import json
 import math
 import os
@@ -15,10 +16,12 @@ import shutil
 import subprocess
 import sys
 from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo
 
-from reportlab.pdfgen import canvas
+from reportlab import rl_config
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A3, landscape
+from reportlab.pdfgen import canvas
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs'
@@ -30,6 +33,7 @@ LINE = '#7c9e90'
 BORDER = '#ceddd5'
 PAPER = '#f6f9f6'
 BLUE = '#356e99'
+GENERATED_ON = datetime.now(ZoneInfo('Asia/Dhaka')).date()
 
 
 def read_schema():
@@ -112,22 +116,22 @@ class Drawing:
 
 NOTES = {
     'users':['Role: owner / staff / customer.','Contact verification comes from Firebase.'],
-    'shop':['Singleton: id must equal 1.','Owner-managed contact and map settings.','map_location_set controls nullable map output.'],
+    'shop':['Singleton: id must equal 1.','map_location_set controls public coordinates.','logo_upload_id references uploads.id (p2).'],
     'products':['Money stored as integer paisa.','Archived products retain historical references.', 'Image asset relationship continues on p2.'],
     'customers':['Optional user_id links a login profile.','opening_due is prior debt, not sales revenue.'],
-    'sales':['customer_id is optional for walk-in sales.','Cost is a sale-time snapshot.'],
-    'sale_items':['Unit price and unit cost are snapshots.'],
-    'purchases':['One stock-receipt line per record.'],
+    'sales':['customer_id is optional for walk-in sales.','Customer details and cost are snapshots.','checkout_receipt_id links to p3.'],
+    'sale_items':['Product name, unit, price and cost are snapshots.'],
+    'purchases':['One stock-receipt line per record.','Name, unit and category are snapshots.'],
     'stock_movements':['reference_id is application-managed;','it is not a declared SQL foreign key.'],
     'reviews':['Rating: 1-5. One review per product/user.'],
-    'product_comments':['Shared discussion, visible to all visitors.'],
+    'product_comments':['parent_id links replies to their parent comment.','deleted_at marks a removed comment.'],
     'comment_reactions':['Composite PK: comment_id + user_id.','Value: +1 like / -1 dislike.'],
     'requests':['Composite PK: kind + request_id.','Stores idempotency response and digest.'],
     'activity':['Display/audit feed; detail is text.'],
     'expenses':['Expense date is separate from timestamp.'],
     'user_sessions':['Only refresh-token hashes are stored.','JWT access lasts one day; refresh is revocable.','Parallel refreshes share a 30-second grace.'],
     'uploads':['File bytes live on the selected provider.'],
-    'customer_receipts':['A collection reduces existing customer dues.','opening_amount is included in amount.','Methods: cash / bkash / nagad / bank / other.'],
+    'customer_receipts':['A collection reduces existing customer dues.','opening_amount is included in amount.','remaining_due stores the post-payment balance.'],
     'receipt_allocations':['Composite PK: receipt_id + sale_id.','Each allocation amount is positive.'],
     'stock_alert_reads':['Composite PK: user_id + product_id.','Read snapshot is specific to this user.'],
 }
@@ -214,7 +218,7 @@ def footer(d,page,total):
     d.line([(35,HEIGHT-65),(WIDTH-35,HEIGHT-65)],BORDER,.75)
     d.text(35,HEIGHT-47,'PK  Primary key     FK  Declared foreign key     U  Unique     ?  Nullable',8.4,MUTED)
     d.text(35,HEIGHT-32,'Cardinality: | = one; circle = optional; crow foot = many. Solid connectors show declared SQL foreign keys.',8.2,MUTED)
-    d.text(WIDTH-35,HEIGHT-32,f'{page} / {total}   |   06 NOV 2026',8.3,MUTED,True,'end')
+    d.text(WIDTH-35,HEIGHT-32,f'{page} / {total}   |   {GENERATED_ON:%d %b %Y}'.upper(),8.3,MUTED,True,'end')
 
 def reference(d,name,fields,x,y,w=225,page=1):
     """A clearly labelled repeated key stub, not an additional entity."""
@@ -233,6 +237,8 @@ def render(schema):
     extra=set(schema)-expected
     if extra:raise ValueError(f'Unplaced schema tables must be assigned a position: {sorted(extra)}')
     OUT.mkdir(exist_ok=True)
+    # Store compressed PDF streams as binary data.
+    rl_config.useA85 = False
     pdf=canvas.Canvas(str(OUT/'SmartShop_ERD.pdf'),pagesize=(WIDTH,HEIGHT),pageCompression=1)
     pdf.setTitle('SmartShop - Database Entity Relationship Diagram')
     pdf.setAuthor('SmartShop Development')
@@ -254,7 +260,7 @@ def render(schema):
     d.text(593,703,'Gross profit = sales revenue - sale-time goods cost.',8.8,MUTED)
     d.text(593,718,'Net profit = gross profit - dated expenses.',8.8,MUTED)
     d.text(593,733,'Opening dues and later customer receipts continue on p3.',8.8,MUTED)
-    d.text(35,747,'No fabricated FK is drawn for stock movement references, the shop singleton or independent expense records.',8.4,MUTED)
+    d.text(35,747,'stock_movements.reference_id is application-managed. The checkout receipt relationship is drawn on p3.',8.4,MUTED)
     footer(d,1,3);pdf.showPage()
 
     d.page();header(d,2,'Identity, community and photo metadata','Firebase verifies contacts. Profiles and ledger contacts are linked optionally; photo bytes use local or remote storage.')
@@ -276,12 +282,17 @@ def render(schema):
     relation(d,[p,(20,p[1]),(20,132),(1172,132),(1172,q[1]),q])
     p=ts['product_comments'].port('id');q=ts['comment_reactions'].port('comment_id','left')
     relation(d,[p,(880,p[1]),(880,q[1]),q])
+    # A reply can have one parent comment. The same comment can have many replies.
+    parent=ts['product_comments'].port('parent_id')
+    reply_origin=(p[0],p[1]+7)
+    relation(d,[reply_origin,(890,reply_origin[1]),(890,parent[1]),parent],True)
     # Explicit page-boundary references preserve the main graph without duplicate entities.
-    d.rect(35,527,250,185,fill='#edf3ee',stroke=BORDER,radius=7)
-    d.text(48,550,'CROSS-PAGE FOREIGN KEYS',9.5,GREEN,True)
-    y=571
+    d.rect(35,503,250,215,fill='#edf3ee',stroke=BORDER,radius=7)
+    d.text(48,526,'CROSS-PAGE FOREIGN KEYS',9.5,GREEN,True)
+    y=549
     references=[('reviews.product_id','products.id  [p1]'),('product_comments.product_id','products.id  [p1]'),('customers.user_id  [p1]','users.id')]
     if any(f['from']=='upload_id' for f in schema['products']['fks']):references.append(('products.upload_id  [p1]','uploads.id'))
+    references.append(('shop.logo_upload_id  [p3]','uploads.id'))
     for start,end in references:
         d.text(48,y,start,8.3,INK,True);d.text(48,y+13,'references '+end,8.1,MUTED);y+=32
     d.text(611,640,'ACCESS AND SESSION RULES',9,GREEN,True)
@@ -289,14 +300,14 @@ def render(schema):
     d.text(611,676,'Every API call resolves the current database role.',8.9,MUTED)
     d.text(611,693,'Explicit logout revokes the access/refresh session.',8.9,MUTED)
     d.text(611,710,'Refresh secrets and account passwords are never shown.',8.9,MUTED)
-    d.text(35,747,'One user can have many sessions, reviews, comments and reactions; UNIQUE constraints prevent duplicate review/reaction votes.',8.3,MUTED)
+    d.text(35,747,'A customer record can link to one registered user. Each user has at most one rating per product and one reaction per comment.',8.3,MUTED)
     footer(d,2,3);pdf.showPage()
 
     d.page();header(d,3,'Customer collections, stock alerts and shop settings','Collections reduce existing debt without creating sales. Reference stubs repeat parent keys from earlier pages; they are not extra entities.')
     customers=reference(d,'customers',['id','name','opening_due'],35,153,page=1)
     users=reference(d,'users',['id','name','role'],35,360,page=2)
     products=reference(d,'products',['id','stock','reorder_level'],35,575,page=1)
-    sales=reference(d,'sales',['id','customer_id','total','paid'],820,306,w=335,page=1)
+    sales=reference(d,'sales',['id','customer_id','total','paid','checkout_receipt_id'],820,306,w=335,page=1)
     positions={'customer_receipts':(350,153,310),'receipt_allocations':(820,153,335),'stock_alert_reads':(350,548,310),'shop':(820,470,335)}
     ts={n:Table(n,*pos).draw(d,schema) for n,pos in positions.items() if n in schema};all_tables.update(ts)
     if 'customer_receipts' in ts:
@@ -307,6 +318,9 @@ def render(schema):
         relation(d,[ts['customer_receipts'].port('id'),ts['receipt_allocations'].port('receipt_id','left')])
         p=sales['left']('id');q=ts['receipt_allocations'].port('sale_id','left')
         relation(d,[p,(772,p[1]),(772,q[1]),q])
+    p=ts['customer_receipts'].port('id');q=sales['left']('checkout_receipt_id')
+    checkout_origin=(p[0],p[1]+7)
+    relation(d,[checkout_origin,(746,checkout_origin[1]),(746,q[1]),q],True)
     if 'stock_alert_reads' in ts:
         p=users['right']('id');q=ts['stock_alert_reads'].port('user_id','left')
         relation(d,[p,(289,p[1]),(289,q[1]),q])
@@ -315,34 +329,37 @@ def render(schema):
     d.text(350,429,'Payments settle opening debt first, then oldest invoices.',8.9,MUTED)
     d.text(350,446,'opening_amount is part of the receipt amount.',8.9,MUTED)
     d.text(350,463,'sales.paid remains the original checkout snapshot.',8.9,MUTED)
-    d.text(350,480,'Collections increase cash received, not sales or profit.',8.9,MUTED)
-    d.text(35,747,'All connectors on this page are declared SQL foreign keys. Reference stubs do not increase the unique entity count.',8.5,MUTED)
+    d.text(350,480,'Collections are recorded separately as cash receipts.',8.9,MUTED)
+    d.text(35,747,'A sale links to a checkout receipt when that payment also settles earlier dues. See p2 for the logo upload relationship.',8.5,MUTED)
     footer(d,3,3);pdf.showPage();pdf.save();d.save_svg(OUT/'SmartShop_ERD.svg')
 
     # If an authentication/upload migration has not landed, say so instead of inventing fields.
     missing=expected-set(schema)
-    markdown=['# SmartShop ERD','', 'Generated from the application\'s **actual in-memory SQLite schema** on 6 November 2026.', '',
+    markdown=['# SmartShop ERD','', f'Generated from the application\'s **actual in-memory SQLite schema** on {GENERATED_ON.day} {GENERATED_ON:%B %Y}.', '',
       '- [Scalable vector PDF](SmartShop_ERD.pdf)', '- [Editable vector SVG](SmartShop_ERD.svg)', '',
       'The PDF uses three A3 landscape pages: inventory/accounting on page 1, identity/community/assets on page 2, and customer collections, stock-alert read history and shop settings on page 3. All labels and connectors are vector elements, so the document can be enlarged without raster blur. Reference stubs on page 3 repeat keys from pages 1/2 and are not additional entities.', '',
       '## Regenerate', '', 'Run `scripts/generate-erd.py` with a Python runtime containing ReportLab. The script loads `createApp` into an isolated in-memory database and reads SQLite table, foreign-key and unique-index metadata. It does not copy customer records, tokens, passwords or production data.', '',
       '## Important modelling decisions','',
-      '- `users` are login identities; `customers` are shop ledger contacts. `customers.user_id` optionally joins a registered login to its ledger contact.',
+      '- `users` are login identities. `customers` are shop ledger contacts. The unique, optional `customers.user_id` links a registered login to at most one ledger contact.',
       '- A sale may have no customer for walk-in purchases. When set, `sales.customer_id` references a customer.',
       '- `stock_movements.reference_id` and `activity.detail` are application-managed reference/display data. They are not declared foreign keys.',
       '- `requests` has composite primary key `(kind, request_id)` for transaction idempotency.',
       '- `reviews` is unique per `(product_id, user_id)`; comment reactions have composite primary key `(comment_id, user_id)`.',
+      '- `product_comments.parent_id` is nullable for top-level comments and references the same table for replies. `deleted_at` tracks comment removal.',
       '- `customer_receipts` stores later collections against existing dues; `opening_amount` is the portion applied to the customer\'s opening balance, and `receipt_allocations` connects the rest to sales.',
       '- `receipt_allocations` has composite primary key `(receipt_id, sale_id)`. Collections do not create a new sale.',
       '- `stock_alert_reads` has composite primary key `(user_id, product_id)`, with stock/reorder snapshots at the time that user marked the alert read.',
       '- `customers.opening_due` represents debt recorded before app invoices. Receipts reduce this balance first; only the remainder is allocated FIFO to prior sales.',
       '- `sales.paid` is immutable checkout history. Current invoice settlement is `sales.paid + SUM(receipt_allocations.amount)`; outstanding due subtracts that settlement from the sale total.',
+      '- `sales.checkout_receipt_id` links the receipt created when a checkout payment also settles prior dues. `customer_receipts.remaining_due` records the balance after payment.',
+      '- `sales` and `sale_items` keep invoice-time customer and product snapshots. `purchases` keeps supplier/reference details and product snapshots for reports.',
       '- Later collections increase cash received while leaving sales revenue and profit unchanged.',
       '- `user_sessions` stores current/previous refresh-token hashes, never raw secrets. Access JWTs last one day; the persistent session is revoked on explicit logout. A 30-second grace makes concurrent refreshes converge.',
       '- `users.role` is resolved from the database for every authorized request. Only an owner can grant/revoke staff access; the owner account cannot be demoted through that endpoint.',
-      '- `shop` is an independent singleton. Its `map_location_set` flag makes the public coordinates nullable without rewriting the original NOT NULL SQLite coordinate fields.',
+      '- `shop` is a singleton. `logo_upload_id` references `uploads.id`. Its `map_location_set` flag controls whether coordinates appear in the public response.',
       '- Firebase handles contact verification. Photo bytes use the configured provider: this free setup uses local files, while SQLite stores upload metadata and profile/product links.',
       '- Currency amounts are integer paisa; timestamps are ISO strings and reporting dates use the shop\'s Dhaka timezone.', '',
-      '## Schema audit','',f'Tables represented: **{len(schema)}**. Every declared SQL foreign key is listed below; cross-page references are explicit in the diagram.','',
+      '## Schema audit','',f'Tables represented: **{len(schema)}**. Declared foreign keys: **{sum(len(t["fks"]) for t in schema.values())}**. Cross-page references are explicit in the diagram.','',
       '| Child field | Parent key | Optional parent | Delete action |','| --- | --- | --- | --- |']
     for name,t in sorted(schema.items()):
         cols={c['name']:c for c in t['columns']}
