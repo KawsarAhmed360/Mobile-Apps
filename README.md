@@ -8,7 +8,7 @@ SmartShop helps owners and staff track stock, record sales and purchases, collec
 
 **CSE 510 Mobile App Lab · Android 1.15 and browser**
 
-[Watch the demo](https://www.youtube.com/watch?v=5wFzEnEWg_s) · [Class demo guide](docs/CLASS_DEMO_BN.md) · [Database ERD](docs/SmartShop_ERD.pdf) · [Run locally](#run-locally)
+[Watch the demo](https://www.youtube.com/watch?v=KAczcMI9UZg) · [Class demo guide](docs/CLASS_DEMO_BN.md) · [Database ERD](docs/SmartShop_ERD.pdf) · [Run locally](#run-locally)
 
 [![SmartShop customer storefront with product photos, search and category filters](docs/screenshots/storefront.webp)](docs/screenshots/storefront.webp)
 
@@ -81,7 +81,7 @@ The [24-item class demo guide](docs/CLASS_DEMO_BN.md) maps each course requireme
 
 | Evidence | What to open |
 | --- | --- |
-| **Video walkthrough** | [SmartShop quick tour](https://www.youtube.com/watch?v=5wFzEnEWg_s), also available under **Help** in the app. |
+| **Video walkthrough** | [SmartShop quick tour](https://www.youtube.com/watch?v=KAczcMI9UZg), also available under **Help** in the app. |
 | **Database design** | [Three-page ERD](docs/SmartShop_ERD.pdf) and [schema notes](docs/ERD.md) covering 19 SQLite tables and 25 foreign keys. |
 | **Development workflow** | [Commit history](https://github.com/KawsarAhmed360/Mobile-Apps/commits/main/) and [GitHub Actions](https://github.com/KawsarAhmed360/Mobile-Apps/actions). |
 | **Local validation** | Web build and all 81 automated tests passed on 8 December 2026. The Android debug APK build passed on 7 December. |

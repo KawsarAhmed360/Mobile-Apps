@@ -2,7 +2,7 @@
 
 **CSE 510 Mobile App Lab · ৭ ডিসেম্বর ২০২৬ · Android 1.15 ও browser**
 
-[GitHub repository](https://github.com/KawsarAhmed360/Mobile-Apps) · [ERD PDF](SmartShop_ERD.pdf) · [ভিডিও ডেমো](https://www.youtube.com/watch?v=5wFzEnEWg_s) · [ফোনে চালানোর গাইড](PHONE_INSTALL_BN.md)
+[GitHub repository](https://github.com/KawsarAhmed360/Mobile-Apps) · [ERD PDF](SmartShop_ERD.pdf) · [ভিডিও ডেমো](https://www.youtube.com/watch?v=KAczcMI9UZg) · [ফোনে চালানোর গাইড](PHONE_INSTALL_BN.md)
 
 SmartShop এক দোকানের পণ্য, স্টক, বিক্রি, খরচ, গ্রাহকের বাকি ও পেমেন্ট সামলায়। Customer storefront থেকে পণ্য, রিভিউ, আলোচনা আর দোকানের লোকেশন দেখা যায়।
 
