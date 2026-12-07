@@ -7,5 +7,8 @@
   "files.exclude": { "**/.data": true },
   "search.exclude": { "**/node_modules": true, "**/dist": true, "**/android/.gradle": true },
   "typescript.tsdk": "node_modules/typescript/lib",
-  "python.terminal.useEnvFile": true
+  "python.terminal.useEnvFile": true,
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "java.import.gradle.java.home": "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home",
+  "java.import.gradle.version": "8.14.3"
 }
