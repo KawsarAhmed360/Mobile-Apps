@@ -84,17 +84,17 @@ The [24-item class demo guide](docs/CLASS_DEMO_BN.md) maps each course requireme
 | **Video walkthrough** | [SmartShop quick tour](https://www.youtube.com/watch?v=5wFzEnEWg_s), also available under **Help** in the app. |
 | **Database design** | [Three-page ERD](docs/SmartShop_ERD.pdf) and [schema notes](docs/ERD.md) covering 19 SQLite tables and 25 foreign keys. |
 | **Development workflow** | [Commit history](https://github.com/KawsarAhmed360/Mobile-Apps/commits/main/) and [GitHub Actions](https://github.com/KawsarAhmed360/Mobile-Apps/actions). |
-| **Local validation** | The 7 December 2026 run passed the web build, all 81 automated tests and the Android debug APK build. |
+| **Local validation** | Web build and all 81 automated tests passed on 8 December 2026. The Android debug APK build passed on 7 December. |
 
 The three partial items are **email and phone verification** (email configured, SMS disabled), **cloud uploads** (local image upload and display work), and **SAP Crystal Reports** (SmartShop PDF and XML export work, and SAP rendering requires a Windows runtime and `.rpt` template). [SAP export setup](crystal/README.md)
 
 ## Run locally
 
-Install **Node.js 24**, then run the following from the project root on your Mac. The `cp -n` command preserves an existing `.env`.
+Install **Node.js 24**, then open the SmartShop folder in a terminal on your Mac. On first setup, install the locked dependencies and create `.env` from the example if needed.
 
 ```bash
 npm ci
-cp -n .env.example .env
+[ -f .env ] || cp .env.example .env
 SMARTSHOP_STARTUP_APK=0 npm run dev
 ```
 
@@ -104,11 +104,33 @@ Open [SmartShop](http://localhost:5173). The [REST health endpoint](http://local
 
 Install **Java 21** and the **Android SDK** on the Mac. Enable USB debugging on the phone, connect it with a data cable, and approve the Mac when prompted. Stop a previous SmartShop server before switching to this setup.
 
-1. In the first terminal, run `npm run dev:phone` and keep it running.
-2. In a second terminal, run `npm run android:usb`. This builds and installs the APK on a connected physical phone and connects the phone to the Mac's local API over USB.
-3. Keep the Mac server running during the demo. For Wi-Fi instead of USB, connect both devices to the same network and follow the LAN instructions in the phone guide.
+**Download by QR**
+
+Run `npm run dev:phone` and wait for **SmartShop latest APK** in the terminal. Scan the QR with the phone, then download and install the APK. The QR image is also saved as `output/SmartShop-Latest-QR.png`.
+
+**Build and install directly over USB**
+
+In the first terminal, run `SMARTSHOP_STARTUP_APK=0 npm run dev:phone` and leave it running. In a second terminal, run `npm run android:usb`. This builds the APK, installs it on the connected physical phone and connects the phone to the Mac's local API over USB.
+
+Keep the Mac server running during the demo. For Wi-Fi instead of USB, connect both devices to the same network and follow the LAN instructions in the phone guide.
 
 [বাংলায় শুরু করার গাইড](START_HERE_BN.md) · [USB, Wi-Fi ও APK QR নির্দেশনা](docs/PHONE_INSTALL_BN.md)
+
+### Useful commands
+
+| Command | When to use it |
+| --- | --- |
+| `npm run doctor` | Check Node.js, project dependencies, Java 21 and the Android SDK. |
+| `npm run dev` | Start the Mac browser interface and local API. Startup also attempts the APK QR build when enabled. |
+| `SMARTSHOP_STARTUP_APK=0 npm run dev` | Start the browser and API while skipping Android preparation. |
+| `npm run dev:phone` | Start the server for USB or Wi-Fi use and prepare the latest APK QR. |
+| `npm run android:phone` | Build a Wi-Fi APK as `output/SmartShop-Phone.apk` and print its local download URL. |
+| `npm run android:usb` | Build, connect, install and open SmartShop on an authorized USB phone. |
+| `npm run android:sync` | Build the web interface and copy it into the Capacitor Android project. |
+| `npm run android:build` | Build a debug APK from the currently synced Android project. |
+| `npm run owner:code` | Read the private one-time activation code for the first shop owner. |
+| `npm run typecheck` · `npm run build` · `npm test` | Check TypeScript, build the web interface and run the automated suite. |
+| `curl -fsS http://localhost:3001/api/health` | Check whether the local API is responding. |
 
 ### Accounts and shop data
 
@@ -125,11 +147,5 @@ The local database stores shop records, accounts and upload metadata. Images in 
 | Server | Node.js, Express REST API, tRPC catalog queries and server-sent events for live updates | [`server/`](server/), [`shared/`](shared/) |
 | Data and integrations | SQLite, JWT sessions, Firebase email verification, Gemini and LiteRT.js | [Database notes](docs/ERD.md), [Integration settings](.env.example) |
 | Checks | TypeScript, Node test runner and GitHub Actions | [`tests/`](tests/), [Workflow](.github/workflows/check.yml) |
-
-```bash
-npm run build          # Type-check and build the web interface
-npm test               # Run the automated tests
-npm run android:build  # Build a debug APK
-```
 
 [Course requirements](docs/SMARTSHOP_REQUIREMENTS.md) · [Implementation notes](docs/IMPLEMENTATION_STATUS.md)

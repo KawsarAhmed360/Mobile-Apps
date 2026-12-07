@@ -1,45 +1,47 @@
 # SmartShop-এর কোন তথ্য কোথায় থাকে
 
-আপডেট: **৫ নভেম্বর ২০২৬**। শেষ সিদ্ধান্ত অনুযায়ী SmartShop সম্পূর্ণ বিনাখরচের **local Mac server** ব্যবহার করছে। Cloud deployment, billing ও data migration বাতিল হয়েছে। Firebase project যুক্ত থাকলেও সব app data Firebase-এ নেই।
+**৮ ডিসেম্বর ২০২৬ · Mac local server ও Android 1.15**
 
-## Account, password ও হিসাব
+দোকানের account ও হিসাব Mac-এর **SQLite database**-এ, upload করা ছবি Mac-এর **local folder**-এ, আর email verification-এর identity **Firebase Authentication**-এ থাকে। Browser ও Android app একই Mac API ব্যবহার করে।
 
-| তথ্য | প্রকৃত জায়গা | কী থাকে |
-| --- | --- | --- |
-| Owner, Staff ও Customer login | Mac-এর `.data/smartshop.sqlite`, `users` table | Name, username, email, mobile, address, role, verification status ও photo link। একই table-এ role দিয়ে তিন ধরনের account আলাদা। |
-| SmartShop password | `users.password_hash` | Salt ও scrypt hash। আসল লেখা password রাখা হয় না; আগের password database দেখে পড়া যায় না। |
-| Staff/Owner permission | `users.role` | Owner পরিবর্তন করেন; protected request-এ server বর্তমান role যাচাই করে। |
-| Saved login | নিজের browser window/ফোনের app storage এবং SQL `user_sessions` | Device credential এবং server-এ refresh-token hash/revocation। এক window অন্য account বেছে নেয় না। |
-| Customer mobile/address/opening due | `customers` | Shop ledger contacts। Registered customer-কে `customers.user_id` দিয়ে তার login profile-এর সঙ্গে যুক্ত করা হয়; login ও ledger এক record নয়। |
-| Products/stock/purchases/sales/expenses/dues | SQLite-এর সংশ্লিষ্ট tables | Integer paisa, stock movement, invoice ও payment allocation। |
-| Reviews/comments/like-dislike | `reviews`, `product_comments`, `comment_reactions` | Shared product discussion; private contact ও financial তথ্য আলাদা অনুমতিতে থাকে। |
-| Owner ও shop location/contact | `users` এবং `shop` | Shop-এর public profile customer দেখতে পায়। |
-| Private local backups | `.data/backups` | Mac-এর database-এর সংরক্ষিত copy; cloud migration হয়নি। |
+## Mac-এর database
 
-## যেকোনো ছবি upload করলে কোথায় যায়
+Project folder-এর **`.data/smartshop.sqlite`**-এ মূল data থাকে। [ERD PDF](SmartShop_ERD.pdf) ও [schema notes](ERD.md)-এ ১৯টি table ও ২৫টি foreign key দেখানো আছে।
 
-বর্তমান provider **`local`**। Product এবং Owner/Staff/Customer-এর profile ছবি Mac-এর **`.data/uploads`** folder-এ file হিসেবে থাকে। Database-এর **`uploads`** table-এ uploader, filename/path, MIME type, size, purpose ও URL থাকে। App file দেখায় **`/api/media/<generated-id>`** address দিয়ে। Profile/product record সেই image-এর link ধরে রাখে।
+| তথ্য | SQLite-এর কোথায় থাকে |
+| --- | --- |
+| Owner, Staff ও Customer account | `users`-এ নাম, username, email, phone, address, role, verification status ও profile image link থাকে। Login form-এ email দিয়ে sign in করো। |
+| Password ও session | `users.password_hash`-এ salt ও scrypt hash থাকে। `user_sessions`-এ refresh-token hash, মেয়াদ ও বাতিলের সময় থাকে। Browser/Android নিজস্ব session ধরে রাখে। |
+| Shop profile | `shop`-এ নাম, public contact, address, opening hours, map coordinates এবং invoice logo-এর upload link। |
+| Catalog ও stock | `products`, `purchases`, `stock_movements` ও `stock_alert_reads`। পণ্যের supplier/reference, stock ও reorder threshold-ও রাখা হয়। |
+| বিক্রি ও customer-এর বাকি | `customers`, `sales`, `sale_items`, `customer_receipts` ও `receipt_allocations`। `customers.user_id` থাকলে ledger contact ওই login account-এর সঙ্গে যুক্ত হয়। |
+| খরচ ও dashboard | `expenses`-এ তারিখসহ খরচ। Dashboard-এর sales, gross profit ও net profit সংশ্লিষ্ট records থেকে হিসাব হয়। টাকার অঙ্ক database-এ পূর্ণসংখ্যা পয়সায় রাখা হয়। |
+| Reviews, replies ও reactions | `reviews`, `product_comments` ও `comment_reactions`। Reply-র `parent_id` সেটিকে মূল comment-এর সঙ্গে যুক্ত করে। |
 
-এগুলো Firebase Storage বা অন্য cloud-এ পাঠানো হয় না। Mac বন্ধ থাকলে এই image server-ও পাওয়া যাবে না। Profile ছবি app-এ দেখানোর জন্য ব্যবহারকারী নিজে বেছে দেন; এটি private receipt/document vault নয়।
+Owner shop settings ও Staff access নিয়ন্ত্রণ করেন। Owner/Staff-এর private হিসাব ও customer ledger-এর permission server দেখে। Storefront-এর পণ্য, shop profile এবং product discussion দেখার জন্য প্রকাশ্য।
 
-## Firebase Console-এ কী থাকবে
+## ছবি, PDF ও APK
 
-Project: **`smartshop-kawsar-20261104`**। [Firebase Console খোলো](https://console.firebase.google.com/project/smartshop-kawsar-20261104/overview)।
+| ফাইল | কোথায় থাকে |
+| --- | --- |
+| Product photo, profile photo ও shop logo | বর্তমান `STORAGE_PROVIDER=local` setup-এ file Mac-এর **`.data/uploads/`**-এ থাকে। `uploads` table রাখে uploader, file path, format, size, purpose ও URL। App `/api/media/<id>` দিয়ে ছবি দেখায়। |
+| Invoice, report ও customer history PDF | App records থেকে তৈরি করে। Mac browser-এ download হলে browser-এর download folder-এ যায়। Android-এ সেভ করার সময় file picker-এ যে folder বেছে নাও, সেখানে যায়। |
+| Crystal Report export | SmartShop-এর **Download PDF** সাধারণ report PDF বানায়। Browser-এর **Download Crystal data** SAP template-এর জন্য XML দেয়। SAP renderer-এর PDF চালাতে Windows runtime ও `.rpt` template লাগবে। [SAP setup](../crystal/README.md) |
+| APK ও QR | Mac-এর `output/`-এ `SmartShop-Latest.apk`, `SmartShop-Latest-QR.png`, অথবা build পদ্ধতি অনুযায়ী `SmartShop-USB.apk` বা `SmartShop-Phone.apk`। [ফোনে নেওয়ার গাইড](PHONE_INSTALL_BN.md) |
 
-- **Project settings → Your apps**: Android/web app configuration এবং Android certificate fingerprints।
-- **Authentication → Sign-in method**: Email/Password verification service configured।
-- **Authentication → Users**: নতুন signup থেকে email verification শুরু করলে Firebase identity এখানে তৈরি হয়। পুরোনো SmartShop account নিজের verification identity connect করলে সেটিও এখানে দেখা যাবে।
-- **Firestore Database**: এই কাজের মধ্যে shop account, customer, product, bill বা comment records migrate/create করা হয়নি।
-- **Storage**: বর্তমান uploaded ছবিগুলো এখানে নেই; সেগুলো Mac-এ। Firebase Storage upload চালু করা হয়নি।
+ছবি upload-এ JPG, PNG বা WebP এবং সর্বোচ্চ ৫ MB সমর্থিত। যে ছবি app-এ দেখাতে চাও সেটিই বেছে নাও।
 
-SmartShop-এর প্রধান login custom SQL/JWT system। Firebase Authentication নতুন signup-এর email identity ও verification status পরিচালনা করে। Signup-এ একই password ব্যবহার করা হয়। যাচাইয়ের পরে Firebase UID ও verified status Mac-এর account record-এর সঙ্গে যুক্ত হয়। পুরোনো account-এর login ও verification flow নিজের account থেকে পাওয়া যাবে। SMS বন্ধ।
+## Firebase Console-এ কোথায় দেখবে
 
-## Phone ও browser কীভাবে একই তথ্য পায়
+[Firebase Console](https://console.firebase.google.com/)-এ নিজের SmartShop project খোলো। **Authentication → Users**-এ email verification-এর Firebase identity, UID এবং সংশ্লিষ্ট sign-in provider দেখবে। **Authentication → Sign-in method**-এ Email/Password provider-এর setup থাকে। App-এর নিবন্ধন flow Firebase-এ email verify করার পর সেই UID ও verification status local `users` record-এ সংরক্ষণ করে।
 
-Mac-এর browser local API ব্যবহার করে। USB phone `adb reverse` দিয়ে ফোনের `127.0.0.1:3001` থেকে Mac-এর port 3001-এ যায়। Cable ও Mac server চালু থাকলে shared Wi-Fi লাগে না। Cable ছাড়া একই Wi-Fi-তে Mac-এর LAN API ব্যবহার করা যায়।
+বর্তমান setup-এ SMS বন্ধ। **Firestore Database** এবং **Storage** এই shop-এর account, হিসাব বা ছবির জন্য ব্যবহৃত হচ্ছে না। Remote image provider-এর option code-এ আছে, আর চালু setup local। [Service configuration](../server/services.ts) · [Signup verification](../server/signup-verification.ts)
 
-Mac বন্ধ হলে shared data, login ও image server বন্ধ থাকে—এই ব্যবহারই এখন চূড়ান্ত scope। কোনো permanent public API/site deploy হয়নি। ভবিষ্যতে আলাদা করে চাইলে cloud ব্যবস্থা বিবেচনা করা যাবে; এখন সেটি চলতি কাজ নয়।
+## Gemini ও ছবি থেকে category suggestion
 
-## তথ্য সংরক্ষণ
+- **Gemini** Mac-এর server থেকে internet ব্যবহার করে। API key server-এর private `.env`-এ `GEMINI_API_KEY` হিসেবে থাকে। Product assistant ও লেখা তৈরির feature-এ request অনুযায়ী প্রাসঙ্গিক তথ্য যায়। Business Summary-তে server হিসাবের অঙ্ক নিজে বসায়। [Gemini integration](../server/shop-ai.ts)
+- **LiteRT** Android-এর APK-তে থাকা model দিয়ে ছবি থেকেই category সাজেস্ট করে। Browser প্রথমবার local SmartShop থেকে model ও WebAssembly load করে। ছবি দিয়ে category যাচাই আর product photo upload আলাদা কাজ। [Android model files](../android/app/src/main/assets/models/) · [Browser classifier](../src/product-photo-browser.ts)
 
-`.data`, uploads ও backups মুছবে না। আসল password, OTP, owner activation code বা private key Git/chat/screenshot-এ দেবে না। App-এ Customer কেবল public catalog/shop/discussion দেখে; অন্য customer-এর address/dues, password hash ও owner profit server-side permission দিয়ে সুরক্ষিত থাকে।
+## সংরক্ষণ ও সংযোগ
+
+Backup নেওয়ার সময় SmartShop server বন্ধ করে পুরো `.data/` folder ব্যক্তিগত জায়গায় কপি রাখো। `.env`, Firebase service-account key, password reset link/code এবং owner activation code ব্যক্তিগত রাখো। Mac বন্ধ থাকলে shared login, records ও ছবির API পাওয়া যাবে না। USB অথবা একই Wi-Fi-তে আবার Mac-এর API-তে যুক্ত হও। [USB ও Wi-Fi setup](PHONE_INSTALL_BN.md)
