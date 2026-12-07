@@ -1,68 +1,135 @@
+<img src="public/favicon.svg" alt="SmartShop app icon" width="56" height="56">
+
 # SmartShop
 
-SmartShop is a single-shop Android app and browser interface for products, purchases, sales, expenses, customer dues and public product discussions. It uses React, TypeScript, Tailwind CSS, Framer Motion and Capacitor, with a permission-checked Express REST API and SQLite accounting database.
+**Inventory, sales and a customer storefront for one shop.**
 
-Current scope, **5 November 2026**: a free local Mac server and a physical Huawei P10 running Android 9, connected over USB. Permanent cloud deployment and billing setup were cancelled at the user's request. The Mac must stay on while the phone or browser uses shared data.
+SmartShop helps owners and staff track stock, record sales and purchases, collect customer dues, and export invoices and reports. Customers can browse available products, join live product discussions and find the shop. The Android app and browser share the same local shop server.
 
-- [সহজ বাংলা গাইড](START_HERE_BN.md)
-- [USB দিয়ে ফোনে install](docs/PHONE_INSTALL_BN.md)
-- [ক্লাসের ২৪টি requirement ও demo guide](docs/CLASS_DEMO_BN.md)
-- [কোন তথ্য কোথায় থাকে](docs/DATA_LOCATIONS_BN.md)
-- [Implementation status](docs/IMPLEMENTATION_STATUS.md)
-- [ERD PDF](docs/SmartShop_ERD.pdf) and [schema notes](docs/ERD.md)
-- [Full course scope](docs/SMARTSHOP_REQUIREMENTS.md)
+**CSE 510 Mobile App Lab · Android 1.15 and browser**
+
+[Watch the demo](https://www.youtube.com/watch?v=5wFzEnEWg_s) · [Class demo guide](docs/CLASS_DEMO_BN.md) · [Database ERD](docs/SmartShop_ERD.pdf) · [Run locally](#run-locally)
+
+[![SmartShop customer storefront with product photos, search and category filters](docs/screenshots/storefront.webp)](docs/screenshots/storefront.webp)
+
+## What you can do
+
+| Role | What SmartShop supports |
+| --- | --- |
+| **Owner** | See sales, profit, expenses and low-stock alerts. Manage products, shop settings and staff access. Export reports and use Gemini for business summaries. |
+| **Staff** | Record sales and purchases, track stock and expenses, manage customer balances and download invoices. |
+| **Customer** | Browse a searchable, paginated catalog. Rate products, reply in discussions, see live reactions, and find the shop on an embedded Google Map. |
+
+- **Checkout and records.** Record a sale for today or an earlier date. See previous dues at checkout, collect outstanding payments, and download invoices and customer history as PDFs.
+- **Photo category suggestions.** On **Add product**, choose a photo and let LiteRT suggest a category. The Android app runs the bundled model, and the browser uses LiteRT.js to classify the image locally.
+- **Gemini features.** Ask about products and budgets in the storefront, compare sales in the owner dashboard, and draft product descriptions, promotional captions and comment replies for review.
+
+## Screenshots
+
+Select a screenshot to open it at full size. The storefront preview above is part of this gallery.
+
+| Owner dashboard | Products and stock |
+| --- | --- |
+| [![Owner dashboard with sales, profit and reorder information](docs/screenshots/owner-overview.webp)](docs/screenshots/owner-overview.webp) | [![Inventory with product categories, prices and stock levels](docs/screenshots/products-and-stock.webp)](docs/screenshots/products-and-stock.webp) |
+
+| Sale checkout | Stock alerts |
+| --- | --- |
+| [![New Sale page with product picker, sale date and customer selector](docs/screenshots/sale-checkout.webp)](docs/screenshots/sale-checkout.webp) | [<img src="docs/screenshots/stock-alerts.webp" width="280" alt="In-app stock alerts and reorder thresholds">](docs/screenshots/stock-alerts.webp) |
+
+<details>
+<summary><strong>Customers, shop settings and staff access</strong></summary>
+
+| Customer directory | Shop settings |
+| --- | --- |
+| [![Customer directory with purchase and payment history controls](docs/screenshots/customers.webp)](docs/screenshots/customers.webp) | [![Shop settings for owner profile, storefront details and map location](docs/screenshots/shop-settings.webp)](docs/screenshots/shop-settings.webp) |
+
+**Staff access**
+
+[<img src="docs/screenshots/staff-access.webp" width="720" alt="Staff access page with Owner, Staff and Customer roles">](docs/screenshots/staff-access.webp)
+
+</details>
+
+<details>
+<summary><strong>Reports, product reviews, map and help video</strong></summary>
+
+| Report date range | Product reviews and discussion |
+| --- | --- |
+| [![Crystal Report dialog with From and To date selectors](docs/screenshots/crystal-report.webp)](docs/screenshots/crystal-report.webp) | [<img src="docs/screenshots/product-reviews.webp" width="360" alt="Product details with live star ratings and discussion">](docs/screenshots/product-reviews.webp) |
+
+| Shop location | Embedded tutorial |
+| --- | --- |
+| [![Visit our shop page with a Google Map and directions button](docs/screenshots/shop-map.webp)](docs/screenshots/shop-map.webp) | [![SmartShop Help page with the YouTube quick tour embedded in the app](docs/screenshots/embedded-tutorial.webp)](docs/screenshots/embedded-tutorial.webp) |
+
+</details>
+
+<details>
+<summary><strong>Gemini in the storefront and owner tools</strong></summary>
+
+| Shopping assistant | Business summary |
+| --- | --- |
+| [<img src="docs/screenshots/ai-shopping-assistant.webp" width="360" alt="Ask SmartShop gives budget-based suggestions in Bangla">](docs/screenshots/ai-shopping-assistant.webp) | [<img src="docs/screenshots/ai-business-summary.webp" width="360" alt="Gemini compares two days of sales in Bangla">](docs/screenshots/ai-business-summary.webp) |
+
+| Promotional caption | Comment reply draft |
+| --- | --- |
+| [<img src="docs/screenshots/ai-promotion.webp" width="360" alt="Gemini drafts an editable promotional caption in Bangla">](docs/screenshots/ai-promotion.webp) | [<img src="docs/screenshots/ai-comment-reply.webp" width="360" alt="Gemini drafts a reply to a specific product comment">](docs/screenshots/ai-comment-reply.webp) |
+
+</details>
+
+## Class evaluation
+
+The [24-item class demo guide](docs/CLASS_DEMO_BN.md) maps each course requirement to a screen, an action to demonstrate and the corresponding source file. **20 items are complete, 3 are partial and 1 is awaiting announcement.**
+
+| Evidence | What to open |
+| --- | --- |
+| **Video walkthrough** | [SmartShop quick tour](https://www.youtube.com/watch?v=5wFzEnEWg_s), also available under **Help** in the app. |
+| **Database design** | [Three-page ERD](docs/SmartShop_ERD.pdf) and [schema notes](docs/ERD.md) covering 19 SQLite tables and 25 foreign keys. |
+| **Development workflow** | [Commit history](https://github.com/KawsarAhmed360/Mobile-Apps/commits/main/) and [GitHub Actions](https://github.com/KawsarAhmed360/Mobile-Apps/actions). |
+| **Local validation** | The 7 December 2026 run passed the web build, all 81 automated tests and the Android debug APK build. |
+
+The three partial items are **email and phone verification** (email configured, SMS disabled), **cloud uploads** (local image upload and display work), and **SAP Crystal Reports** (SmartShop PDF and XML export work, and SAP rendering requires a Windows runtime and `.rpt` template). [SAP export setup](crystal/README.md)
 
 ## Run locally
 
-Use Node.js 24 and run commands from the project root:
+Install **Node.js 24**, then run the following from the project root on your Mac. The `cp -n` command preserves an existing `.env`.
 
 ```bash
-npm install
-npm run dev:phone
+npm ci
+cp -n .env.example .env
+SMARTSHOP_STARTUP_APK=0 npm run dev
 ```
 
-Open [SmartShop](http://localhost:5173). Keep that terminal running. Start only one server instance. The API uses port 3001; the interface uses port 5173.
+Open [SmartShop](http://localhost:5173). The [REST health endpoint](http://localhost:3001/api/health) runs on port `3001`. Browser-only startup skips building a phone APK. To configure Firebase email verification or Gemini, see the settings and comments in [.env.example](.env.example).
 
-## Install on the USB phone
+### Use a physical Android phone
 
-Enable USB debugging on the physical phone, connect a data cable and approve your own Mac on the phone. Then, in a second project terminal:
+Install **Java 21** and the **Android SDK** on the Mac. Enable USB debugging on the phone, connect it with a data cable, and approve the Mac when prompted. Stop a previous SmartShop server before switching to this setup.
+
+1. In the first terminal, run `npm run dev:phone` and keep it running.
+2. In a second terminal, run `npm run android:usb`. This builds and installs the APK on a connected physical phone and connects the phone to the Mac's local API over USB.
+3. Keep the Mac server running during the demo. For Wi-Fi instead of USB, connect both devices to the same network and follow the LAN instructions in the phone guide.
+
+[বাংলায় শুরু করার গাইড](START_HERE_BN.md) · [USB, Wi-Fi ও APK QR নির্দেশনা](docs/PHONE_INSTALL_BN.md)
+
+### Accounts and shop data
+
+Public signup creates a customer account. On a fresh setup, run `npm run owner:code` to get the private activation code for the first owner. The owner can grant or revoke staff access under **Shop settings → Staff access**. Separate browser windows can hold independent sessions, and Android remembers its selected session across app restarts.
+
+The local database stores shop records, accounts and upload metadata. Images in this setup are stored under `.data/uploads`. [Where SmartShop stores its data](docs/DATA_LOCATIONS_BN.md)
+
+## Code and technology
+
+| Area | Implementation | Source |
+| --- | --- | --- |
+| Interface | React, TypeScript, Tailwind CSS, Framer Motion and Vite | [`src/`](src/), [`vite.config.ts`](vite.config.ts) |
+| Android | Capacitor, native PDF saving and LiteRT photo classification | [`android/`](android/), [`scripts/`](scripts/) |
+| Server | Node.js, Express REST API, tRPC catalog queries and server-sent events for live updates | [`server/`](server/), [`shared/`](shared/) |
+| Data and integrations | SQLite, JWT sessions, Firebase email verification, Gemini and LiteRT.js | [Database notes](docs/ERD.md), [Integration settings](.env.example) |
+| Checks | TypeScript, Node test runner and GitHub Actions | [`tests/`](tests/), [Workflow](.github/workflows/check.yml) |
 
 ```bash
-npm run android:usb
+npm run build          # Type-check and build the web interface
+npm test               # Run the automated tests
+npm run android:build  # Build a debug APK
 ```
 
-The script selects a physical device, builds a bundled-interface APK, connects phone port 3001 to Mac port 3001 with `adb reverse`, installs the APK and starts SmartShop. It never starts or selects an emulator. The USB build is `output/SmartShop-USB.apk` and uses `http://127.0.0.1:3001` through that USB connection.
-
-Keep the cable connected and Mac server running. Shared Wi-Fi is not needed while USB reverse is active. Reconnecting/restarting a device can remove the reverse connection; run the USB command again. Without USB, choose the Mac's current LAN API address in **Shop connection settings** and use the same Wi-Fi. USB installation and real phone checks must be recorded separately from a successful APK build.
-
-## Accounts and pictures
-
-Public registration creates a customer account. The first real owner can activate an existing real customer from **Your account → Activate your shop owner**, using the private code displayed by `npm run owner:code` on the Mac. Activation preserves the account's ID, password and history, and disables sample accounts.
-
-Only the owner can grant/revoke staff under **Shop settings → Staff access**. Staff can manage stock, sales, expenses and customer balances; owner settings and staff management stay owner-only.
-
-Each browser window selects its own session. Refreshing or restoring that tab preserves its identity; a fresh window starts signed out. A Customer window cannot adopt another window's Owner account. Android remembers its own session across app restarts. Logout revokes the selected session. Clearing device storage or revoking an account can require sign-in again.
-
-Owner, Staff and Customer can edit their own profile and profile photo under **Your account → Your profile**. Owner details/photo are also available in **Shop settings**. Uploaded product/profile images are saved on the Mac under `.data/uploads`; SQLite stores their metadata and `/api/media/...` URL. These are local server uploads, not Firebase cloud storage.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the local API and browser interface |
-| `npm run dev:phone` | Start both for local network/phone testing |
-| `npm run android:usb` | Build, connect, install and launch on a physical USB phone |
-| `npm run android:phone` | Build a bundled-interface APK for the Mac's LAN address |
-| `npm run owner:code` | Display the private, one-time owner activation code locally |
-| `npm run typecheck` | Check TypeScript |
-| `npm test` | Run session, authorization, accounting, community and upload checks |
-| `npm run build` | Check types and build the interface |
-| `npm run doctor` | Check local prerequisites |
-
-## Data and verification
-
-Firebase project `smartshop-kawsar-20261104` has Android/web registrations and Email/Password verification setup. Firebase currently supplies the separate email-verification identity. Primary SmartShop accounts, salted password hashes, roles, sessions and accounting records remain in local SQLite. No shop data was migrated to Firestore, no cloud API was deployed, and uploaded images do not go to Firebase Storage.
-
-SMS is off. Real inbox verification has not yet been recorded in this work. The initial course requirement for cloud-backed file uploads remains incomplete even though local photo upload works. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for remaining PDF requirements and test evidence.
-
-Local validation on 7 December 2026 passed all 81 automated tests, the web build and the Android debug APK build. An earlier USB build was confirmed on the Huawei P10 (Android 9). See [GitHub Actions](https://github.com/KawsarAhmed360/Mobile-Apps/actions) for hosted check results. Local data, credentials, backups and APK outputs are ignored by Git. Preserve `.data` and its backups.
+[Course requirements](docs/SMARTSHOP_REQUIREMENTS.md) · [Implementation notes](docs/IMPLEMENTATION_STATUS.md)
